@@ -121,6 +121,12 @@ namespace based
         return tlsf_block_size(ptr);
     }
 
+    void MemPoolTLSFAllocator::CheckPool() const
+    {
+        BASED_ASSERT(tlsf_check(m_pBackingHeap) == 0,        "TLSF control structure corrupted!");
+        BASED_ASSERT(tlsf_check_pool(tlsf_get_pool(m_pBackingHeap)) == 0,    "TLSF pool corrupted!");
+    }
+
     uint8 BootstrapAllocator::m_pBuffer[65536]; // 64kb of bootstrap memory should be fine
     size_t BootstrapAllocator::m_Offset = 0;
     bool BootstrapAllocator::m_bUseBootstrap = true;

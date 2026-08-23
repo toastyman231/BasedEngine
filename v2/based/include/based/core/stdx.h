@@ -28,11 +28,11 @@ namespace based
             using other = BasedPoolAllocator<U, Pool>;
         };
 
-        [[nodiscard]] T* allocate(size_t size)
+        [[nodiscard]] T* allocate(size_t numElements)
         {
             AllocatorScope ac(Pool);
 
-            return static_cast<pointer>(MemoryManager::MemAlign(size, GetPlatformDefaultAlignment()));
+            return static_cast<pointer>(MemoryManager::MemAlign(numElements * sizeof(T), GetPlatformDefaultAlignment()));
         }
 
         void deallocate(T* ptr, size_t size)

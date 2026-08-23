@@ -18,8 +18,8 @@ namespace based
 
         void* GetGlobalInstance() const override { return m_Instance; }
 
-        vk::Device GetDevice() const { return m_Device; }
-        vk::PhysicalDevice GetPhysicalDevice() const { return m_PhysicalDevice; }
+        const vk::Device& GetDevice() const { return m_Device; }
+        const vk::PhysicalDevice& GetPhysicalDevice() const { return m_PhysicalDevice; }
         
         static const vk::AllocationCallbacks* GetAllocationCallbacks();
         static vk::DeviceSize GetMaxHeapSizeForMemoryType(uint32 nMemoryTypeIndex);

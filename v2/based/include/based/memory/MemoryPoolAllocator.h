@@ -47,6 +47,8 @@ namespace based
         virtual void TrackUsageForPool(MemoryPoolHeader* pHeader, void* ptr, bool bIsFree = false,
             size_t stSizeBeforeRealloc = 0) {}
         virtual size_t GetSizeForAllocation(void* ptr) const { return 0; } // May not be implemented
+
+        virtual void CheckPool() const {}
     };
 
     class MemPoolTLSFAllocator final : public IMemoryPoolAllocator
@@ -65,6 +67,8 @@ namespace based
         void TrackUsageForPool(MemoryPoolHeader* pHeader, void* ptr, bool bIsFree = false,
             size_t stSizeBeforeRealloc = 0) override;
         size_t GetSizeForAllocation(void* ptr) const override;
+
+        void CheckPool() const override;
         
     private:
         MemPoolTLSFAllocator() = default;

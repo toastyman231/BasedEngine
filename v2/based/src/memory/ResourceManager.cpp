@@ -21,6 +21,8 @@ namespace based
 
         std::scoped_lock lock(m_mutex);
 
+        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+
         size_t nSlotIndex = m_stFirstAvailableSlot;
         uint32 nGeneration;
         {
@@ -37,7 +39,7 @@ namespace based
         }
 
         bool bFoundNextSlot = false;
-        for (size_t i = nSlotIndex + 1; i < m_vResourceSlots.size(); ++i)
+        for (size_t i = 0; i < m_vResourceSlots.size(); ++i)
         {
             if (!m_vResourceSlots[i].m_bOccupied)
             {
@@ -76,18 +78,16 @@ namespace based
         if (hResource.m_nIndex < m_stFirstAvailableSlot) m_stFirstAvailableSlot = hResource.m_nIndex;
     }
 
-    Handle<Texture> ResourceManager::CreateTexture(TextureBuilder* pBuilder)
+    Handle<Texture> ResourceManager::CreateTexture(TextureBuilder& builder)
     {
-        BASED_ASSERT(pBuilder, "Can't create a texture from a null builder!");
-        if (!pBuilder) return Handle<Texture>::Null();
-
-        AllocatorScope ac(ePoolIdentifier::kTextureCPUPool, pBuilder->m_ePoolToUse);
-
+        AllocatorScope ac(ePoolIdentifier::kTextureCPUPool, builder.m_ePoolToUse);
+        
         Texture* pTex = new Texture();
-        strncpy(pTex->m_strName, pBuilder->m_strName, strlen(pBuilder->m_strName));
+        strncpy(pTex->m_strName, builder.m_strName, sizeof(pTex->m_strName) - 1);
+        pTex->m_strName[sizeof(pTex->m_strName) - 1] = '\0';
 
         // Correct depth based on texture type
-        switch (pBuilder->m_eTextureType)
+        switch (builder.m_eTextureType)
         {
         case eTextureType::k1D:
         case eTextureType::k2D:
@@ -95,7 +95,7 @@ namespace based
         case eTextureType::k1DArray:
         case eTextureType::k2DArray:
         case eTextureType::kCubeArray:
-            pBuilder->m_nDepth = 1;
+            builder.m_nDepth = 1;
             break;
         case eTextureType::k3D:
             break;
@@ -105,40 +105,40 @@ namespace based
         }
 
         // Ensure layers are correct as well
-        switch (pBuilder->m_eTextureType)
+        switch (builder.m_eTextureType)
         {
         case eTextureType::k1D:
         case eTextureType::k2D:
         case eTextureType::k3D:
-            pBuilder->m_nLayers = 1;
+            builder.m_nLayers = 1;
             break;
         case eTextureType::k1DArray:
         case eTextureType::k2DArray:
             break;
         case eTextureType::kCubeArray:
-            pBuilder->m_nLayers = pBuilder->m_nLayers * 6;
+            builder.m_nLayers = builder.m_nLayers * 6;
             break;
         case eTextureType::kCube:
-            pBuilder->m_nLayers = 6;
+            builder.m_nLayers = 6;
             break;
         case eTextureType::kCount:
             BASED_ASSERT(false, "You shouldn't be passing kCount in as a value!");
             break;
         }
 
-        pTex->m_nWidth = pBuilder->m_nWidth;
-        pTex->m_nHeight = pBuilder->m_nHeight;
-        pTex->m_nDepth = pBuilder->m_nDepth;
-        pTex->m_nLayers = pBuilder->m_nLayers;
-        pTex->m_nNumMips = pBuilder->m_nNumMips;
-        pTex->m_nFlags = pBuilder->m_nFlags;
-        pTex->m_eTextureType = pBuilder->m_eTextureType;
-        pTex->m_eFormat = pBuilder->m_eFormat;
+        pTex->m_nWidth = builder.m_nWidth;
+        pTex->m_nHeight = builder.m_nHeight;
+        pTex->m_nDepth = builder.m_nDepth;
+        pTex->m_nLayers = builder.m_nLayers;
+        pTex->m_nNumMips = builder.m_nNumMips;
+        pTex->m_nFlags = builder.m_nFlags;
+        pTex->m_eTextureType = builder.m_eTextureType;
+        pTex->m_eFormat = builder.m_eFormat;
 
         // So the system texture can look up an existing allocation (for aliases, etc.)
-        pBuilder->m_nUUID = pTex->m_nResourceID;
+        builder.m_nUUID = pTex->m_nResourceID;
 
-        pTex->m_pSystemTexture = SystemTexture::AllocateSystemTexture(*pBuilder);
+        pTex->m_pSystemTexture = SystemTexture::AllocateSystemTexture(builder);
 
         return GetResourceTableFor<Texture>().InsertResource(pTex);
     }

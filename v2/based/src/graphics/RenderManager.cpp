@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "graphics/GraphicsEngine.h"
 #include "graphics/RenderManager.h"
+
+#include "graphics/RenderSystem.h"
 #include "memory/MemoryPoolHeader.h"
 
 namespace based
@@ -16,16 +18,20 @@ namespace based
         if (pRenderManager)
         {
             bDoOnce = true;
-            pRenderManager->m_pGraphicsEngine = dynamic_cast<IGraphicsEngine*>(new PlatformGraphicsEngine());
-            BASED_ASSERT(pRenderManager->m_pGraphicsEngine, "Error creating platform graphics engine!");
-            if (pRenderManager->m_pGraphicsEngine)
-            {
-                pRenderManager->m_pGraphicsEngine->Initialize();
-            }
             return pRenderManager;
         }
 
         return nullptr;
+    }
+
+    void RenderManager::InitializeGraphicsEngine()
+    {
+        m_pGraphicsEngine = dynamic_cast<IGraphicsEngine*>(new PlatformGraphicsEngine());
+        BASED_ASSERT(m_pGraphicsEngine, "Error creating platform graphics engine!");
+        if (m_pGraphicsEngine)
+        {
+            m_pGraphicsEngine->Initialize();
+        }
     }
 
     eAntiAliasingMode RenderManager::GetAntiAliasingMode() const
@@ -33,7 +39,23 @@ namespace based
         // TODO: Enable MSAA. For now this will just statically return kNone
         return eAntiAliasingMode::kNone;
     }
-    
+
+    // Returns the system's UUID in case we need to find it in the future
+    // There probably won't be too many systems, so we can just iterate until we find the matching UUID for now.
+    // And in the future we can always convert to an unordered_map keyed by UUID if the search is a bottleneck
+    UUID RenderManager::AddGraphicsSystem(std::unique_ptr<IGraphicsSystem> pSystem)
+    {
+        BASED_ASSERT(pSystem, "Don't pass a null system pointer to AddGraphicsSystem!");
+        if (!pSystem) return g_InvalidUUID;
+
+        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+        m_vGraphicsSystems.emplace_back(std::move(pSystem));
+
+        // TODO: Update Render Graph
+
+        return m_vGraphicsSystems.back()->GetUUID();
+    }
+
     void RenderManager::Shutdown()
     {
         AllocatorScope ac(ePoolIdentifier::kPersistentPool);

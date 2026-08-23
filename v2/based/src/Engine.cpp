@@ -11,6 +11,7 @@
 #include "core/BasedTime.h"
 #include "core/Window.h"
 #include "graphics/RenderManager.h"
+#include "graphics/RenderSystem.h"
 #include "memory/ResourceManager.h"
 #include "tsoding/flag.h"
 
@@ -125,7 +126,10 @@ namespace based
 
         // Initialize managers
         m_pRenderManager = RenderManager::Create();
+        m_pRenderManager->InitializeGraphicsEngine();
         m_pResourceManager = ResourceManager::Create();
+
+        m_pRenderManager->AddGraphicsSystem(MainSceneRenderSystem::CreateSystem());
         
         m_pApp->Initialize();
         bSuccess = true; // For now
@@ -160,6 +164,15 @@ namespace based
     
     void Engine::Render()
     {
+        for (const auto& pPass : m_pRenderManager->m_vGraphicsSystems)
+        {
+            if (!pPass) continue;
+            
+            pPass->BeginRender();
+            pPass->Render();
+            pPass->EndRender();
+        }
+        
         if (m_pApp) m_pApp->Render();
     }
 

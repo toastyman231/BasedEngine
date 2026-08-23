@@ -16,7 +16,8 @@ namespace based
 
         TextureBuilder& SetName(const char* pStrName)
         {
-            strncpy(m_strName, pStrName, strlen(pStrName));
+            strncpy(m_strName, pStrName, sizeof(m_strName) - 1);
+            m_strName[sizeof(m_strName) - 1] = '\0';
             return *this;
         }
 
@@ -71,7 +72,7 @@ namespace based
 
         char m_strName[kMaxTextureNameLength] = "Unnamed Texture";
         uint32 m_nWidth = 0, m_nHeight = 0, m_nDepth = 1, m_nLayers = 1, m_nNumMips = 1;
-        eTextureFlags m_nFlags = eTextureFlags::kNone;
+        eTextureFlags m_nFlags = eTextureFlags::kTiled;
         eTextureType m_eTextureType = eTextureType::k2D;
         eTextureFormat m_eFormat = eTextureFormat::kRGBA8_UNORM;
         ePoolIdentifier m_ePoolToUse = ePoolIdentifier::kTextureGPUPool;
@@ -97,6 +98,8 @@ namespace based
         eTextureType     GetTextureType() const { return m_eTextureType; }
 
         bool IsRenderTarget() const { return HasBit(m_nFlags, eTextureFlags::kRenderTarget); }
+        bool IsDepth() const { return HasBit(m_nFlags, eTextureFlags::kDepthOnly); }
+        bool IsStencil() const { return HasBit(m_nFlags, eTextureFlags::kStencilOnly); }
         bool IsDepthStencil() const { return HasBit(m_nFlags, eTextureFlags::kDepthStencil); }
         bool IsTiled()        const { return HasBit(m_nFlags, eTextureFlags::kTiled); }
 

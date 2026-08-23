@@ -101,6 +101,10 @@ project "based"
         buildoptions "/bigobj"
     filter {}
 
+    filter { "platforms:Win64" }
+            buildoptions { "/clang:-fno-omit-frame-pointer" }
+        filter {}
+
     filter {"system:macosx", "configurations:*"}
         xcodebuildsettings
         {

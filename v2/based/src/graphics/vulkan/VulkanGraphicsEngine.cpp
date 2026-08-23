@@ -160,7 +160,7 @@ namespace based
     {
         auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
         auto pInstance = static_cast<VkInstance>(GE.GetGlobalInstance());
-        auto device = GE.GetDevice();
+        auto& device = GE.GetDevice();
 
         BASED_ASSERT(pInstance, "Invalid Vulkan instance! Did you initialize the graphics engine?");
         BASED_ASSERT(device, "Invalid Vulkan device! Did you initialize the graphics engine?");
@@ -538,7 +538,7 @@ namespace based
     {
         auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
         auto pInstance = static_cast<VkInstance>(GE.GetGlobalInstance());
-        auto device = GE.GetDevice();
+        auto& device = GE.GetDevice();
 
         BASED_ASSERT(pInstance, "Invalid Vulkan instance! Did you initialize the graphics engine?");
         BASED_ASSERT(device, "Invalid Vulkan device! Did you initialize the graphics engine?");
@@ -559,7 +559,7 @@ namespace based
 
     void VulkanGraphicsEngine::Initialize()
     {
-        AllocatorScope ac(ePoolIdentifier::kPersistentPool/*, ePoolIdentifier::kPersistentGraphicsPool*/);
+        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
 
         VULKAN_HPP_DEFAULT_DISPATCHER.init(vkGetInstanceProcAddr);
 
@@ -736,6 +736,23 @@ namespace based
         m_vSwapchainImages.resize(nImageCount);
         check(m_Device.getSwapchainImagesKHR(m_Swapchain, &nImageCount, m_vSwapchainImages.data()));
         m_vSwapchainImageViews.resize(nImageCount);
+
+        vk::ImageViewCreateInfo viewCI{};
+        for (size_t i = 0; i < nImageCount; ++i)
+        {
+            viewCI
+                .setImage(m_vSwapchainImages[i])
+                .setViewType(vk::ImageViewType::e2D)
+                .setFormat(imageFormat)
+                .setSubresourceRange(vk::ImageSubresourceRange{
+                    vk::ImageAspectFlagBits::eColor,
+                    0,
+                    1,
+                    0,
+                    1
+                });
+            check(m_Device.createImageView(&viewCI, GetAllocationCallbacks(), &m_vSwapchainImageViews[i]));
+        }
     }
     
     void VulkanGraphicsEngine::Shutdown()

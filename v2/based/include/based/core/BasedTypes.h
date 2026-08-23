@@ -5,6 +5,8 @@
 
 #include <glm/glm.hpp>
 
+#include <entt/entt.hpp>
+
 #include "../BasedDefines.h"
 
 using uint = uint32_t;
@@ -62,11 +64,13 @@ namespace based
 
     using Color = glm::vec4;
     using Vec2 = glm::vec2;
-    using IVec2 = glm::ivec2;
+    using IVec2 = glm::vec<2, uint32, glm::defaultp>;
     using Vec3 = glm::vec3;
-    using IVec3 = glm::ivec3;
+    using IVec3 = glm::vec<3, uint32, glm::defaultp>;
     using Vec4 = glm::vec4;
-    using IVec4 = glm::ivec4;
+    using IVec4 = glm::vec<4, uint32, glm::defaultp>;
+
+    using Entity = entt::entity;
 
     // C++23 Type Traits back-ported to C++20
 

@@ -1,5 +1,9 @@
 ﻿#pragma once
 
+namespace based {
+    class IGraphicsSystem;
+}
+
 namespace based
 {
     enum class eTextureFormat : uint8;
@@ -10,6 +14,11 @@ namespace based
         kMSAA2x,
         kMSAA4x,
         kMSAA8x
+    };
+
+    struct SwapchainResizeEventInfo
+    {
+        Vec2 m_v2NewSize;
     };
     
     // The RenderManager is really just for handling ordering and executing render Systems, presentation,
@@ -27,14 +36,37 @@ namespace based
 
         eAntiAliasingMode GetAntiAliasingMode() const;
 
+        UUID AddGraphicsSystem(std::unique_ptr<IGraphicsSystem> pSystem);
+
+        template <typename T, typename Func>
+        void ConnectSwapchainResizeCallback(T* pObject, Func callback)
+        {
+            m_swapchainResizeDispatcher.sink<SwapchainResizeEventInfo>().connect(
+                pObject,
+                [pObject, callback](const SwapchainResizeEventInfo& event)
+                {
+                    std::invoke(callback, pObject, event);
+                }    
+            );
+        }
+
+        void DisconnectSwapchainResizeCallback(const void* pObject)
+        {
+            m_swapchainResizeDispatcher.sink<SwapchainResizeEventInfo>().disconnect(pObject);
+        }
+
     private:
         RenderManager() = default;
         ~RenderManager() = default;
 
         static RenderManager* Create();
 
-        void Shutdown();
+        void InitializeGraphicsEngine();
 
+        void Shutdown();
+        
+        entt::dispatcher m_swapchainResizeDispatcher;
+        std::vector<std::unique_ptr<IGraphicsSystem>> m_vGraphicsSystems;
         IGraphicsEngine* m_pGraphicsEngine = nullptr;
     };
 }

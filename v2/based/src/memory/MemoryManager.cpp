@@ -9,9 +9,9 @@ namespace based
 {
     static BootstrapAllocator* g_pBootstrapAllocator = nullptr;
     static std::recursive_mutex allocMutex;
-    static std::recursive_mutex reallocMutex;
+    /*static std::recursive_mutex reallocMutex;
     static std::recursive_mutex freeMutex;
-    static std::recursive_mutex graphicsMutex;
+    static std::recursive_mutex graphicsMutex;*/
     
     void* MemoryManager::MemAlign(size_t size, size_t alignment) noexcept
     {
@@ -73,7 +73,7 @@ namespace based
 
         if (g_pCurrentMemoryPool && g_pCurrentMemoryPool->m_pPoolAllocator)
         {
-            std::scoped_lock lock(reallocMutex);
+            std::scoped_lock lock(allocMutex);
             
 #if BASED_CONFIG_DEBUG
             size_t stOldSize = g_pCurrentMemoryPool->m_pPoolAllocator->GetSizeForAllocation(ptr);
@@ -105,7 +105,7 @@ namespace based
         if (g_pBootstrapAllocator->IsPointerFromAllocator(ptr))
             return; // bootstrap allocs are never individually freed
 
-        std::scoped_lock lock(freeMutex);
+        std::scoped_lock lock(allocMutex);
 
         // In many cases this is a simple pointer bounds check, very quick and easy way to tell if we have the
         // right pool. If we definitely don't, then we spend the slightly extra effort to search for the correct one.
@@ -138,7 +138,7 @@ namespace based
 
     void* MemoryManager::GraphicsMemAlign(size_t size, size_t alignment) noexcept
     {
-        std::scoped_lock lock(graphicsMutex);
+        std::scoped_lock lock(allocMutex);
         
         if (g_pCurrentGraphicsPool && g_pCurrentGraphicsPool->m_pPoolAllocator)
         {

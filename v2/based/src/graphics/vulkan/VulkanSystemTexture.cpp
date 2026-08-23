@@ -14,7 +14,7 @@
 
 namespace based
 {
-    static std_p::unordered_map<UUID, vk::Image> s_imageAllocationMap;
+    static std::unordered_map<UUID, vk::Image> s_imageAllocationMap;
     static std::mutex s_imageAllocationMutex;
     
     VulkanSystemTexture* VulkanSystemTexture::AllocateSystemTexture(const TextureBuilder& textureBuilder)
@@ -69,7 +69,7 @@ namespace based
         vk::SampleCountFlagBits nSampleCount;
         switch (Engine::Instance().GetRenderManager().GetAntiAliasingMode())
         {
-        default:
+        default: // INTENTIONAL FALLTHROUGH
         case eAntiAliasingMode::kNone:
             nSampleCount = vk::SampleCountFlagBits::e1;
             break;
@@ -86,11 +86,7 @@ namespace based
 
         vk::ImageUsageFlags nUsage =
             vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled;
-        if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kRenderTarget))
-        {
-            nUsage |= vk::ImageUsageFlagBits::eColorAttachment;
-            nUsage &= ~vk::ImageUsageFlagBits::eTransferDst;
-        } else if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kDepthStencil)
+        if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kDepthStencil)
                     || HasBit(textureBuilder.m_nFlags, eTextureFlags::kDepthOnly)
                     || HasBit(textureBuilder.m_nFlags, eTextureFlags::kStencilOnly))
         {
@@ -99,6 +95,10 @@ namespace based
         } else if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kStorage))
         {
             nUsage |= vk::ImageUsageFlagBits::eStorage;
+        } else if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kRenderTarget))
+        {
+            nUsage |= vk::ImageUsageFlagBits::eColorAttachment;
+            nUsage &= ~vk::ImageUsageFlagBits::eTransferDst;
         }
 
         vk::ImageCreateInfo imageCI{};
@@ -119,7 +119,10 @@ namespace based
             .setUsage(nUsage)
             .setInitialLayout(vk::ImageLayout::eUndefined);
 
-        s_imageAllocationMap[textureBuilder.m_nUUID] = nullptr;
+        {
+            AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+            s_imageAllocationMap[textureBuilder.m_nUUID] = nullptr;
+        }
         vk::Image* pImage = &s_imageAllocationMap[textureBuilder.m_nUUID];
 
         auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());

@@ -73,9 +73,9 @@ namespace based
             // Compressed
             TextureFormatMap::Mapping{eTextureFormat::kBC7_UNORM,        vk::Format::eBc7UnormBlock},
             TextureFormatMap::Mapping{eTextureFormat::kBC7_SRGB,         vk::Format::eBc7SrgbBlock},
-            TextureFormatMap::Mapping{eTextureFormat::kBC5_UNORM,              vk::Format::eBc5UnormBlock},
-            TextureFormatMap::Mapping{eTextureFormat::kBC4_UNORM,              vk::Format::eBc4UnormBlock},
-            TextureFormatMap::Mapping{eTextureFormat::kBC1_RGB_UNORM,              vk::Format::eBc1RgbUnormBlock},
+            TextureFormatMap::Mapping{eTextureFormat::kBC5_UNORM,        vk::Format::eBc5UnormBlock},
+            TextureFormatMap::Mapping{eTextureFormat::kBC4_UNORM,        vk::Format::eBc4UnormBlock},
+            TextureFormatMap::Mapping{eTextureFormat::kBC1_RGB_UNORM,    vk::Format::eBc1RgbUnormBlock},
             TextureFormatMap::Mapping{eTextureFormat::kASTC_4x4_UNORM,   vk::Format::eAstc4x4UnormBlock},
             TextureFormatMap::Mapping{eTextureFormat::kASTC_4x4_SRGB,    vk::Format::eAstc4x4SrgbBlock},
             TextureFormatMap::Mapping{eTextureFormat::kASTC_6x6_UNORM,   vk::Format::eAstc6x6UnormBlock},
@@ -93,6 +93,8 @@ namespace based
     {
         friend class ResourceManager;
     public:
+
+        const vk::ImageView* GetView() const { return &m_View; }
 
     private:
         VulkanSystemTexture() = default;

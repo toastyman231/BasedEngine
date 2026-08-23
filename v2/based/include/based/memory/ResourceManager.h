@@ -2,11 +2,11 @@
 #include "BasedTypeTraits.h"
 #include "core/stdx.h"
 
+#include "../graphics/Texture.h"
+
 namespace based
 {
-    class Texture;
-    class TextureBuilder;
-    template <typename T>
+    template <typename T> requires Resource<T>
     class Handle;
 
     template <typename T> requires Resource<T>
@@ -44,11 +44,11 @@ namespace based
     class ResourceManager final : public NonMoveable
     {
         friend class Engine;
-        template <typename T>
+        template <typename T> requires Resource<T>
         friend class Handle;
     public:
 
-        Handle<Texture> CreateTexture(TextureBuilder* pBuilder);
+        Handle<Texture> CreateTexture(TextureBuilder& builder);
 
         Handle<Texture> FindTextureByUUID(UUID nUUID);
 

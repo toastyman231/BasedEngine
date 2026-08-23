@@ -160,6 +160,8 @@ namespace based
             m_stPeakUsed = std::max(m_stPeakUsed, m_stCurrentUsed);
         }
 
+        void CheckPool() const { if (m_pPoolAllocator) m_pPoolAllocator->CheckPool(); }
+
         static constexpr size_t MAX_NAME_LEN = 64;
         
     private:

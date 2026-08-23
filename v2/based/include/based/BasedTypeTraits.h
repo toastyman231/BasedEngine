@@ -21,4 +21,12 @@ namespace based
         { T::IsResource } -> std::convertible_to<bool>;
         { t.GetUUID() } -> std::same_as<UUID>;
     } && T::IsResource && !std::is_constructible_v<T> && !std::is_destructible_v<T>;
+
+    template <typename T>
+    concept GraphicsSystem = requires(T t)
+    {
+        { t.BeginRender() } -> std::same_as<void>;
+        { t.Render() } -> std::same_as<void>;
+        { t.EndRender() } -> std::same_as<void>;
+    };
 }
