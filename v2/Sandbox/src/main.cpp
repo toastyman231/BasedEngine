@@ -1,5 +1,14 @@
 #include "based/main.h"
 
+namespace enchantum {
+    using namespace std::string_view_literals;
+
+    template <>
+    inline constexpr auto entries<based::ePoolIdentifier> = std::array{
+        std::pair{based::ePoolIdentifier::kPersistentPool, "PersistentPool"sv},
+    };
+}
+
 namespace based
 {
 
@@ -10,6 +19,8 @@ namespace based
         {
             BASED_INFO("=======================   INITIALIZING SANDBOX    =======================");
             BASED_INFO("======================= DONE INITIALIZING SANDBOX =======================");
+
+            BASED_TRACE("Pool: {}", ePoolIdentifier::kPersistentPool);
         }
         
         void Update(float fDeltaTime) override

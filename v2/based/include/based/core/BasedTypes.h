@@ -7,8 +7,6 @@
 
 #include <entt/entt.hpp>
 
-#include "../BasedDefines.h"
-
 using uint = uint32_t;
 using uint8 = uint8_t;
 using uint16 = uint16_t;
@@ -71,42 +69,5 @@ namespace based
     using IVec4 = glm::vec<4, uint32, glm::defaultp>;
 
     using Entity = entt::entity;
-
-    // C++23 Type Traits back-ported to C++20
-
-#if __cplusplus == 202002L || (defined(_MSVC_LANG) && _MSVC_LANG == 202002L)
-    template <typename T>
-    struct is_scoped_enum {
-        static constexpr bool value = 
-            std::is_enum_v<T> && 
-            !std::is_convertible_v<T, std::underlying_type_t<T>>;
-    };
-
-    template <typename T>
-    inline constexpr bool is_scoped_enum_v = is_scoped_enum<T>::value;
-
-    template <typename Enum> requires std::is_enum_v<Enum>
-    [[nodiscard]] constexpr std::underlying_type_t<Enum> to_underlying(Enum e) noexcept 
-    {
-        return static_cast<std::underlying_type_t<Enum>>(e);
-    }
-#else
-#error "If C++ version is >= C++23, you can get rid of these custom type traits!"
-#endif
-
-    // General type traits
-    
-    template <typename E, typename Underlying>
-    concept EnumClassWithUnderlying = 
-        is_scoped_enum_v<E> && 
-        std::same_as<std::underlying_type_t<E>, Underlying>;
-    
-    // This has the benefit of type safety where a macro has none. Woo C++20!
-    template <typename Enum> requires std::is_enum_v<Enum>
-    constexpr bool HasBit(Enum value, Enum bits)
-    {
-        auto b = to_underlying(bits);
-        return (to_underlying(value) & b) == b;
-    }
     
 }

@@ -1,5 +1,7 @@
 ﻿#pragma once
 
+#include "../BasedDefines.h"
+
 namespace based
 {
     template <typename From, typename To>
@@ -62,7 +64,7 @@ namespace based
                 return static_cast<From>(std::distance(m_table.begin(), it));
             }
 
-            BASED_ASSERT_FMT(false, "Could not find a value for {}!", to_underlying(value));
+            BASED_ASSERT_FMT(false, "Could not find a value for {}!", value);
             return static_cast<From>(0);
         }
         

@@ -3,6 +3,8 @@
 #include <spdlog/spdlog.h>
 #include <cstdint>
 
+#include "../BasedHelpers.h"
+
 namespace based
 {
     inline spdlog::logger* g_pDefaultLogger = nullptr;
@@ -89,5 +91,17 @@ struct fmt::formatter<MemSize> {
             return fmt::format_to(ctx.out(), "{:{}} B", m.bytes, padWidth);
 
         return fmt::format_to(ctx.out(), "{} B", m.bytes);
+    }
+};
+
+template <typename T>
+struct fmt::formatter<T, std::enable_if_t<std::is_enum_v<T>, char>> : formatter<std::string_view>
+{
+    auto format(T e, format_context& ctx) const {
+        std::string_view name = based::EnumToString(e);
+        if (name.empty()) {
+            return formatter<std::string_view>::format(std::format("%i", based::to_underlying(e)), ctx);
+        }
+        return formatter<std::string_view>::format(name, ctx);
     }
 };

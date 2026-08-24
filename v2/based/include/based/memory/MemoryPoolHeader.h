@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "MemoryPoolAllocator.h"
+#include "../BasedTypeTraits.h"
 #include "../BasedDefines.h"
 #include "../core/BasedLog.h"
 #include "../core/BasedTypes.h"
@@ -52,7 +53,7 @@ namespace based
     class MemoryPoolHeader final : public NonMoveable
     {
         friend class MemoryManager;
-        friend class VulkanSystemTexture;
+        friend class MemoryPoolPrivateAccess;
     public:
         // Create a CPU pool using a pre-allocated chunk of memory
         template <typename T> requires EnumClassWithUnderlying<T, uint8>
@@ -62,7 +63,7 @@ namespace based
             BASED_ASSERT(pBackingMemory, "Invalid backing memory!");
             BASED_ASSERT(to_underlying(ePoolId) > 0, "Must pass a valid pool ID!");
             // TODO: Add proper enum printing w/ reflect-cpp
-            BASED_ASSERT_FMT(ms_poolList[to_underlying(ePoolId)] == nullptr, "Already created a pool with ID {}!", to_underlying(ePoolId));
+            BASED_ASSERT_FMT(ms_poolList[to_underlying(ePoolId)] == nullptr, "Already created a pool with ID {}!", ePoolId);
         
             uint8_t* pByteBase = static_cast<uint8_t*>(pBackingMemory);
 
@@ -185,6 +186,17 @@ namespace based
         * For a GPU pool, this backing memory may be host visible, but it could also be a phantom range
         * for tracking offsets into a device local pool. You can't assume that it's actual accessible memory.
         **/
+    };
+
+    // Technically there's nothing physically stopping you from abusing this,
+    // but I expect you to know better
+    class MemoryPoolPrivateAccess
+    {
+    protected:
+        static IMemoryPoolAllocator* GetAllocator(const MemoryPoolHeader& header)
+        {
+            return header.m_pPoolAllocator;
+        }
     };
 
     // We're never going to be creating these ourselves, just using the ones already in the static list

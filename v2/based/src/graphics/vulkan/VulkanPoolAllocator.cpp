@@ -10,10 +10,6 @@
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 #include "memory/PlatformMemUtils.h"
 
-static constexpr size_t kVulkanMaxImageAlignment = 4 * 1024 * 1024;
-static constexpr size_t kVulkanMaxBufferAlignment = 256;
-static constexpr size_t kVulkanDefaultBufferAlignment = 16;
-
 namespace based
 {
     uint32 VulkanPoolAllocator::FindMemoryTypeIndex(vk::MemoryPropertyFlags required, vk::MemoryPropertyFlags preferred)

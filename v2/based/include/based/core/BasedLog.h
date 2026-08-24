@@ -2,7 +2,6 @@
 
 #include <spdlog/spdlog.h>
 
-#include "BasedTypes.h"
 #include "LogManager.h"
 
 #define BASED_DEFAULT_LOGGER_NAME "basedlogger"

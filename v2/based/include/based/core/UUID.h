@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "BasedTypes.h"
 
 namespace based
 {

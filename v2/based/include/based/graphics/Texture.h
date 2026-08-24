@@ -11,7 +11,6 @@ namespace based
     class TextureBuilder final
     {
         friend class ResourceManager;
-        friend class VulkanSystemTexture;
     public:
 
         TextureBuilder& SetName(const char* pStrName)
@@ -69,6 +68,8 @@ namespace based
             m_ePoolToUse = ePoolToUse;
             return *this;
         }
+
+        UUID GetUUID() const { return m_nUUID; }
 
         char m_strName[kMaxTextureNameLength] = "Unnamed Texture";
         uint32 m_nWidth = 0, m_nHeight = 0, m_nDepth = 1, m_nLayers = 1, m_nNumMips = 1;

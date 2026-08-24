@@ -6,6 +6,10 @@
 #include "memory/MemoryPoolAllocator.h"
 #include "memory/MemoryPoolHeader.h"
 
+static constexpr size_t kVulkanMaxImageAlignment = 4 * 1024 * 1024;
+static constexpr size_t kVulkanMaxBufferAlignment = 256;
+static constexpr size_t kVulkanDefaultBufferAlignment = 16;
+
 namespace based
 {
     class VulkanPoolAllocator final : public IMemoryPoolAllocator
@@ -51,8 +55,11 @@ namespace based
         vk::DeviceMemory GetBaseGPUAddress() const { return m_GPUBaseAddress; }
         vk::DeviceSize GetGPUBaseOffset() const { return m_GPUOffset; }
         void* GetBaseCPUAddress() const { return m_pCPUBaseAddress; }
+        bool IsHostMapped() const { return m_bHostMapped; }
 
     private:
+        std::unordered_map<void*, Header> m_AllocationMap;
+        
         VmaPool m_Pool = nullptr;
         VmaVirtualBlock m_VirtualBlock = nullptr;
         vk::DeviceMemory m_GPUBaseAddress = nullptr;
@@ -61,8 +68,6 @@ namespace based
         VmaAllocation m_BaseAllocation = nullptr;
         eVulkanPoolUsage m_CreationFlags = eVulkanPoolUsage::kNone;
         bool m_bHostMapped = false;
-
-        std::unordered_map<void*, Header> m_AllocationMap;
     };
 
     DEFINE_ENUM_CLASS_BITWISE_OPERATORS(VulkanPoolAllocator::eVulkanPoolUsage)

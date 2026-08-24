@@ -72,6 +72,7 @@ project "based"
         EXTERNALS_DIR_PUBLIC,
         "include/based",
         EXTERNALS_DIR_PRIVATE .. "assimp/include",
+        EXTERNALS_DIR_PRIVATE .. "enchantum/include",
         EXTERNALS_DIR_PRIVATE .. "freetype/include",
         EXTERNALS_DIR_PRIVATE .. "jolt/include",
         EXTERNALS_DIR_PRIVATE .. "ktx-software/include",
@@ -100,10 +101,6 @@ project "based"
         systemversion "latest"
         buildoptions "/bigobj"
     filter {}
-
-    filter { "platforms:Win64" }
-            buildoptions { "/clang:-fno-omit-frame-pointer" }
-        filter {}
 
     filter {"system:macosx", "configurations:*"}
         xcodebuildsettings

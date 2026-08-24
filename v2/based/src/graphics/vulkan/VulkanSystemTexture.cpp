@@ -61,9 +61,9 @@ namespace based
     {
         std::scoped_lock lock(s_imageAllocationMutex);
          
-        if (s_imageAllocationMap.contains(textureBuilder.m_nUUID))
+        if (s_imageAllocationMap.contains(textureBuilder.GetUUID()))
         {
-            return &s_imageAllocationMap[textureBuilder.m_nUUID];
+            return &s_imageAllocationMap[textureBuilder.GetUUID()];
         }
         
         vk::SampleCountFlagBits nSampleCount;
@@ -121,9 +121,9 @@ namespace based
 
         {
             AllocatorScope ac(ePoolIdentifier::kPersistentPool);
-            s_imageAllocationMap[textureBuilder.m_nUUID] = nullptr;
+            s_imageAllocationMap[textureBuilder.GetUUID()] = nullptr;
         }
-        vk::Image* pImage = &s_imageAllocationMap[textureBuilder.m_nUUID];
+        vk::Image* pImage = &s_imageAllocationMap[textureBuilder.GetUUID()];
 
         auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
         check(GE.GetDevice().createImage(&imageCI, GE.GetAllocationCallbacks(), pImage));
@@ -135,7 +135,7 @@ namespace based
         BASED_ASSERT(m_pBaseAddress, "Could not allocate graphics memory!");
         if (!m_pBaseAddress) return nullptr;
 
-        VulkanPoolAllocator* pAllocator = dynamic_cast<VulkanPoolAllocator*>(g_pCurrentGraphicsPool->m_pPoolAllocator);
+        VulkanPoolAllocator* pAllocator = dynamic_cast<VulkanPoolAllocator*>(GetAllocator(*g_pCurrentGraphicsPool));
         vk::DeviceMemory gpuBaseAddress = pAllocator->GetBaseGPUAddress();
         vk::DeviceSize gpuBaseOffset    = pAllocator->GetGPUBaseOffset();
         auto maybeHeader = pAllocator->FindHeader(m_pBaseAddress);

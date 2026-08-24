@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "core/UUID.h"
 
 namespace based
 {
@@ -29,4 +30,29 @@ namespace based
         { t.Render() } -> std::same_as<void>;
         { t.EndRender() } -> std::same_as<void>;
     };
+
+    // C++23 Type Traits back-ported to C++20
+
+#if __cplusplus == 202002L || (defined(_MSVC_LANG) && _MSVC_LANG == 202002L)
+    template <typename T>
+    struct is_scoped_enum {
+        static constexpr bool value = 
+            std::is_enum_v<T> && 
+            !std::is_convertible_v<T, std::underlying_type_t<T>>;
+    };
+
+    template <typename T>
+    inline constexpr bool is_scoped_enum_v = is_scoped_enum<T>::value;
+
+#else
+#error "If C++ version is >= C++23, you can get rid of these custom type traits!"
+#endif
+
+    template <typename E, typename Underlying>
+    concept EnumClassWithUnderlying = 
+        is_scoped_enum_v<E> && 
+        std::same_as<std::underlying_type_t<E>, Underlying>;
+
+    template <typename E>
+    concept EnumType = std::is_enum_v<E> || is_scoped_enum_v<E>;
 }

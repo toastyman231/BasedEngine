@@ -3,6 +3,7 @@
 
 #include "core/EnumMap.h"
 #include "graphics/TextureEnums.h"
+#include "memory/MemoryPoolHeader.h"
 
 namespace based
 {
@@ -89,7 +90,7 @@ namespace based
         }
     };
     
-    class VulkanSystemTexture final : public NonCopyable
+    class VulkanSystemTexture final : public NonCopyable, public MemoryPoolPrivateAccess
     {
         friend class ResourceManager;
     public:

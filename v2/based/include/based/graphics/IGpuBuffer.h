@@ -1,0 +1,159 @@
+﻿#pragma once
+
+namespace based
+{
+    enum class eBufferType : uint8
+    {
+        kUniform,
+        kStorage,
+        kVertexIndex
+    };
+    
+    class IGpuBuffer : public NonCopyable
+    {
+    public:
+        IGpuBuffer() = default;
+        virtual ~IGpuBuffer() = default;
+        
+        class ScopedMapping final : public NonCopyable
+        {
+            friend class IGpuBuffer;
+        public:
+            ~ScopedMapping() = default;
+
+            template <typename T>
+            T& operator[](const size_t& index) noexcept
+            {
+                BASED_ASSERT(index < m_nNumElements, "Invalid index!");
+                BASED_ASSERT(m_pBaseAddress, "No valid base address!");
+                BASED_ASSERT(sizeof(T) == m_stElementSize, "Requested type size does not match buffer element size!");
+                
+                uint8_t* elementPtr = m_pBaseAddress + (index * m_stElementSize);
+                return *reinterpret_cast<T*>(elementPtr);
+            }
+
+            template <typename T>
+            class View final
+            {
+            public:
+                View(uint8* pBaseAddress, size_t nNumElements, size_t stElementSize)
+                    : m_pBaseAddress(pBaseAddress)
+                    , m_nNumElements(nNumElements)
+                    , m_stStride(stElementSize)
+                {
+                    BASED_ASSERT_FMT(sizeof(T) == m_stStride,
+                        "Requested type size {} does not match buffer element size {}!",
+                        MemSize{sizeof(T)}, MemSize{m_stStride});
+                }
+
+                T& operator[](size_t index) noexcept
+                {
+                    BASED_ASSERT(index < m_nNumElements, "Invalid index!");
+                    BASED_ASSERT(m_pBaseAddress, "No valid base address!");
+                    return *reinterpret_cast<T*>(m_pBaseAddress + (index * m_stStride));
+                }
+                
+                class Iterator
+                {
+                public:
+                    using iterator_category = std::forward_iterator_tag;
+                    using difference_type = std::ptrdiff_t;
+                    using value_type = T;
+                    using pointer = T*;
+                    using reference = T&;
+
+                    explicit Iterator(uint8* ptr, size_t stElementSize)
+                        : m_ptr(ptr)
+                        , m_stride(stElementSize)
+                    {}
+
+                    reference operator*() const { return *reinterpret_cast<pointer>(m_ptr); }
+
+                    pointer operator->() { return reinterpret_cast<pointer>(m_ptr); }
+
+                    Iterator& operator++()
+                    {
+                        m_ptr += m_stride;
+                        return *this;
+                    }
+
+                    Iterator operator++(int) // Not T, the parameter is just a dummy
+                    {
+                        Iterator temp = *this;
+                        m_ptr += m_stride;
+                        return temp;
+                    }
+
+                    friend bool operator==(const Iterator& a, const Iterator& b) { return a.m_ptr == b.m_ptr; }
+                    friend bool operator!=(const Iterator& a, const Iterator& b) { return a.m_ptr != b.m_ptr; }
+
+                private:
+                    uint8* m_ptr;
+                    size_t m_stride;
+                };
+
+                Iterator begin() { return Iterator(m_pBaseAddress, m_stStride); }
+                Iterator end() { return Iterator(m_pBaseAddress + (m_nNumElements * m_stStride), m_stStride); }
+
+            private:
+                uint8* m_pBaseAddress;
+                size_t m_nNumElements;
+                size_t m_stStride;
+            };
+
+            template <typename T>
+            View<T> As() noexcept
+            {
+                BASED_ASSERT(m_pBaseAddress, "Can't view a nullptr mapping!");
+                return View<T>(m_pBaseAddress, m_nNumElements, m_stElementSize);
+            }
+            
+        private:
+            ScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
+            {
+                BASED_ASSERT(pBaseAddress, "Don't pass a nullptr to ScopedMapping!");
+                m_pBaseAddress = static_cast<uint8*>(pBaseAddress);
+                m_nNumElements = nNumElements;
+                m_stElementSize = stElementSize;
+            }
+
+            uint8* m_pBaseAddress = nullptr;
+            size_t m_nNumElements = 0;
+            size_t m_stElementSize = 0;
+        };
+        
+        virtual void Destroy() = 0;
+
+        template <typename T>
+        bool Set(std::span<const T> data)
+        {
+            return SetRaw(data.data(), data.size(), sizeof(T), m_eBufferType);
+        }
+
+        virtual ScopedMapping GetMapping() const = 0;
+
+    private:
+        virtual bool Create(
+            const char* pName,
+            size_t nNumElements,
+            size_t stElementSize,
+            eBufferType eBufferType = eBufferType::kUniform,
+            void* pInitialData = nullptr) = 0;
+        
+        virtual bool SetRaw(
+            void* pData,
+            size_t nNumElements,
+            size_t stElementSize,
+            eBufferType eBufferType = eBufferType::kUniform) = 0;
+
+    protected:
+        static ScopedMapping MakeScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
+        {
+            return ScopedMapping(pBaseAddress, nNumElements, stElementSize);
+        }
+
+        size_t m_nNumElements = 0;
+        size_t m_stElementSize = 0;
+        eBufferType m_eBufferType = eBufferType::kUniform;
+    };
+}

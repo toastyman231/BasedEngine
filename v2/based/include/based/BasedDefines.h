@@ -15,6 +15,14 @@
     #define BASED_WEAK(ReturnType, Name) ReturnType Name()
 #endif
 
+#if defined(_MSC_VER) && !defined(__clang__)
+#define BASED_ALWAYS_INLINE [[msvc::forceinline]]
+#elif defined(__GNUC__) || defined(__clang__)
+#define BASED_ALWAYS_INLINE [[gnu::always_inline]] inline
+#else
+#define BASED_ALWAYS_INLINE inline
+#endif
+
 // Courtesy of https://voithos.io/articles/enum-class-bitmasks/
 #define DEFINE_ENUM_CLASS_BITWISE_OPERATORS(Enum)                   \
     inline constexpr Enum operator|(Enum Lhs, Enum Rhs) {           \

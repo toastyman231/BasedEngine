@@ -57,15 +57,18 @@
 // jolt stuff
 #include <Jolt/Jolt.h>
 
+// enchantum
+#include <enchantum/enchantum_single_header.hpp>
+
 // Based stuff
 // TODO: Add this stuff back in
+#include "BasedDefines.h"
+#include "BasedTypeTraits.h"
+#include "core/BasedTypes.h"
+#include "BasedHelpers.h"
 #include "core/NewDelete.h"
 #include "core/BasedLog.h"
 #include "core/UUID.h"
-/*#include "based/core/profiler.h"
-#include "based/graphics/glmhelpers.h"
-#include "based/graphics/helpers.h"
-#include "based/memory/memoryhelpers.h"*/
 
 // Platform stuff
 #ifdef BASED_PLATFORM_WINDOWS

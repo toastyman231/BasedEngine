@@ -39,6 +39,7 @@ project "Sandbox"
         "../based/include",
         ENGINE_DIR .. "/external/Public",
         ENGINE_DIR .. "/external/Private/spdlog/include",
+        ENGINE_DIR .. "/external/Private/enchantum/include"
         --[[
         "%{externals.rmlui}",
         "%{externals.tracy}",
