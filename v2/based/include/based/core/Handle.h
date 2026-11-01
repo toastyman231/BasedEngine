@@ -1,7 +1,8 @@
 ﻿#pragma once
-#include "BasedTypeTraits.h"
-#include "Engine.h"
-#include "memory/ResourceManager.h"
+
+#include "../BasedTypeTraits.h"
+#include "../Engine.h"
+#include "../memory/ResourceManager.h"
 
 namespace based
 {

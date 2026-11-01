@@ -103,13 +103,18 @@ namespace based
             ePoolIdentifier eParentPoolID = static_cast<ePoolIdentifier>(poolDescriptor.m_eParentPoolID);
 
             void* pBackingMem = nullptr;
-
+            
             // Since VMA requires Vulkan to be set up, we're forced to set up GPU mem pools separately on that
             // platform. Therefore, all platforms set up GPU mempools separately. 
             if (eParentPoolID != ePoolIdentifier::kInvalid)
             {
-                AllocatorScope ac(eParentPoolID);
-                pBackingMem = new uint8[stPoolSize + sizeof(MemoryPoolHeader) + sizeof(MemPoolTLSFAllocator)];
+                MemoryPoolHeader* pHeader = MemoryPoolHeader::GetPoolByID(eParentPoolID);
+                BASED_ASSERT_FMT(pHeader, "No valid memory pool for ID {} found!", eParentPoolID);
+                if (!pHeader) continue;
+
+                pBackingMem = MemoryManager::MemAlign(*pHeader,
+                    stPoolSize + sizeof(MemoryPoolHeader) + sizeof(MemPoolTLSFAllocator),
+                    GetPlatformDefaultAlignment());
             } else
             {
                 pBackingMem = AllocateSystemMemory(

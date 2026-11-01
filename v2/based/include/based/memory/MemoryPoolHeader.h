@@ -9,8 +9,7 @@
 namespace based
 {
     struct MemoryPoolListElement;
-    
-    constexpr size_t kMaxPools = 255;
+
     enum class ePoolIdentifier : uint8
     {
         kInvalid,
@@ -29,8 +28,9 @@ namespace based
         kEnginePoolsCount = kStagingPool,
         kMaxEnginePools = 30,
         // Values after kMaxEnginePools are reserved for user pools
-        kMaxPools = static_cast<uint8>(kMaxPools)
+        kMaxPools = std::numeric_limits<uint8>::max()
     };
+    constexpr size_t kMaxNumPools = to_underlying(ePoolIdentifier::kMaxPools);
     constexpr size_t kNumEnginePools = to_underlying(ePoolIdentifier::kEnginePoolsCount) - 1; // Don't count the root pool
 
     class AllocatorScope final : public NonMoveable
@@ -41,6 +41,8 @@ namespace based
         AllocatorScope(MemoryPoolHeader* pMemoryPool, MemoryPoolHeader* pGraphicsPool);
         AllocatorScope(ePoolIdentifier poolID);
         AllocatorScope(ePoolIdentifier poolID, ePoolIdentifier graphicsPoolID);
+        AllocatorScope(MemoryPoolHeader* pMemoryPool, ePoolIdentifier graphicsPoolID);
+        AllocatorScope(ePoolIdentifier poolID, MemoryPoolHeader* pGraphicsPool);
         ~AllocatorScope();
 
     private:
@@ -172,8 +174,8 @@ namespace based
         static std::vector<MemoryPoolHeader*> CollectSortedPools();
 
         static bool ms_bCreatedRootPool;
-        static MemoryPoolHeader* ms_poolList[kMaxPools];
-        static MemoryPoolListElement ms_poolListSorted[kMaxPools]; // This will only be a problem if we cut our pools up like a lot
+        static MemoryPoolHeader* ms_poolList[kMaxNumPools];
+        static MemoryPoolListElement ms_poolListSorted[kMaxNumPools]; // This will only be a problem if we cut our pools up like a lot
         
         char   m_pName[MAX_NAME_LEN];
         uint8  m_nPoolID;

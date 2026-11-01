@@ -8,8 +8,8 @@
 
 namespace based
 {
-    MemoryPoolHeader* MemoryPoolHeader::ms_poolList[kMaxPools] = { nullptr };
-    MemoryPoolListElement MemoryPoolHeader::ms_poolListSorted[kMaxPools] = {};
+    MemoryPoolHeader* MemoryPoolHeader::ms_poolList[kMaxNumPools] = { nullptr };
+    MemoryPoolListElement MemoryPoolHeader::ms_poolListSorted[kMaxNumPools] = {};
     bool MemoryPoolHeader::ms_bCreatedRootPool = false;
     static uint8 s_rootPoolHeaderMem[sizeof(MemoryPoolHeader)]; // Memory for the root pool header
     static constexpr size_t s_nInvalidPoolIndex = 69420; // Just something higher than the max valid index
@@ -93,7 +93,7 @@ namespace based
             offset = 2;
         }
         
-        BASED_ASSERT(s_nMaxPoolListIndex + offset <= kMaxPools, "Pool list exceeded maximum capacity!");
+        BASED_ASSERT(s_nMaxPoolListIndex + offset <= kMaxNumPools, "Pool list exceeded maximum capacity!");
         
         if (indexToCopyFrom < s_nMaxPoolListIndex)
         {
@@ -369,10 +369,20 @@ namespace based
     {
         BASED_INFO("======================== MEMORY POOL STATS ========================");
 
+        size_t stMaxPoolNameLength = 0;
+        for (MemoryPoolHeader* pPool : ms_poolList)
+        {
+            if (pPool && pPool->GetPoolName().length() > stMaxPoolNameLength)
+            {
+                stMaxPoolNameLength = pPool->GetPoolName().length() + 1;
+            }
+        }
+        stMaxPoolNameLength = std::max(static_cast<size_t>(20), stMaxPoolNameLength);
+
         std::stringstream headerStream;
         headerStream << std::left
                      << std::string(6, '=') << " "
-                     << std::setw(20) << "Pool Name"
+                     << std::setw(stMaxPoolNameLength) << "Pool Name"
                      << std::setw(20) << "Free (Bytes)"
                      << std::setw(20) << "Used (Bytes)"
                      << std::setw(20) << "Total Size (Bytes)"
@@ -398,7 +408,7 @@ namespace based
             std::stringstream poolInfoStream;
             poolInfoStream << std::left
                            << std::setw(7) << " "
-                           << std::setw(20) << pPool->m_pName
+                           << std::setw(stMaxPoolNameLength) << pPool->m_pName
                            << std::setw(20) << stats.stFreeBytes
                            << std::setw(20) << stats.stUsedBytes
                            << std::setw(20) << stats.stTotalSize
@@ -436,8 +446,7 @@ namespace based
         m_pPreviousGraphicsPool = nullptr;
 
         g_pCurrentMemoryPool = MemoryPoolHeader::GetPoolByID(poolID);
-        BASED_ASSERT_FMT(g_pCurrentMemoryPool, "Invalid memory pool {} passed to AllocatorScope!",
-            static_cast<uint8>(poolID));
+        BASED_ASSERT_FMT(g_pCurrentMemoryPool, "Invalid memory pool {} passed to AllocatorScope!", poolID);
     }
     
     AllocatorScope::AllocatorScope(ePoolIdentifier poolID, ePoolIdentifier graphicsPoolID)
@@ -448,10 +457,35 @@ namespace based
         g_pCurrentMemoryPool = MemoryPoolHeader::GetPoolByID(poolID);
         g_pCurrentGraphicsPool = MemoryPoolHeader::GetPoolByID(graphicsPoolID);
         BASED_ASSERT_FMT(g_pCurrentMemoryPool && g_pCurrentGraphicsPool,
-            "Invalid memory pools {} and {} passed to AllocatorScope!", static_cast<uint8>(poolID),
-                static_cast<uint8>(graphicsPoolID));
+            "Invalid memory pools {} and {} passed to AllocatorScope!", poolID, graphicsPoolID);
+    }
+
+    AllocatorScope::AllocatorScope(MemoryPoolHeader* pMemoryPool, ePoolIdentifier graphicsPoolID)
+    {
+        m_pPreviousPool = g_pCurrentMemoryPool;
+        m_pPreviousGraphicsPool = g_pCurrentGraphicsPool;
+        
+        BASED_ASSERT(pMemoryPool, "Invalid memory pool passed to AllocatorScope!");
+        g_pCurrentMemoryPool = pMemoryPool;
+
+        g_pCurrentGraphicsPool = MemoryPoolHeader::GetPoolByID(graphicsPoolID);
+        BASED_ASSERT_FMT(g_pCurrentGraphicsPool,
+            "Invalid memory pool {} passed to AllocatorScope!", graphicsPoolID);
     }
     
+    AllocatorScope::AllocatorScope(ePoolIdentifier poolID, MemoryPoolHeader* pGraphicsPool)
+    {
+        m_pPreviousPool = g_pCurrentMemoryPool;
+        m_pPreviousGraphicsPool = g_pCurrentGraphicsPool;
+        
+        BASED_ASSERT(pGraphicsPool, "Invalid memory pool passed to AllocatorScope!");
+        g_pCurrentGraphicsPool = pGraphicsPool;
+
+        g_pCurrentMemoryPool = MemoryPoolHeader::GetPoolByID(poolID);
+        BASED_ASSERT_FMT(g_pCurrentMemoryPool,
+            "Invalid memory pool {} passed to AllocatorScope!", poolID);
+    }
+
     AllocatorScope::~AllocatorScope()
     {
         if (m_pPreviousPool)

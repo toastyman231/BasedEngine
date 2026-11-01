@@ -66,6 +66,8 @@ workspace "based"
     filter "platforms:Win64-MSVC"
         system "windows"
         toolset "msc"
+        conformancemode "On"
+        usestandardpreprocessor "On"
         buildoptions 
         { 
             "/utf-8", 

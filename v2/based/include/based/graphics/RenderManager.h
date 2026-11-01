@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 namespace based {
+    class IGraphicsContext;
     class IGraphicsSystem;
 }
 
@@ -27,6 +28,8 @@ namespace based
     {
         friend class Engine;
     public:
+
+        static constexpr uint32 kFramesInFlight = 2;
 
         IGraphicsEngine& GetGraphicsEngine() const
         {
@@ -55,6 +58,8 @@ namespace based
             m_swapchainResizeDispatcher.sink<SwapchainResizeEventInfo>().disconnect(pObject);
         }
 
+        IGraphicsContext& GetGraphicsContext() const;
+
     private:
         RenderManager() = default;
         ~RenderManager() = default;
@@ -68,5 +73,6 @@ namespace based
         entt::dispatcher m_swapchainResizeDispatcher;
         std::vector<std::unique_ptr<IGraphicsSystem>> m_vGraphicsSystems;
         IGraphicsEngine* m_pGraphicsEngine = nullptr;
+        uint32 m_nCurrentFrameInFlightIndex = 0;
     };
 }

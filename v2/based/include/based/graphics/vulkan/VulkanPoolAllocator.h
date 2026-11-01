@@ -12,7 +12,7 @@ static constexpr size_t kVulkanDefaultBufferAlignment = 16;
 
 namespace based
 {
-    class VulkanPoolAllocator final : public IMemoryPoolAllocator
+    class VulkanPoolAllocator final : public IMemoryPoolAllocator, public MemoryPoolPrivateAccess
     {
     public:
         enum class eVulkanPoolUsage : uint8
@@ -46,13 +46,15 @@ namespace based
         [[nodiscard]] bool IsPointerFromAllocator(void* ptr) const override;
         PoolStats GetPoolStats(MemoryPoolHeader* pHeader) override;
 
+        [[nodiscard]] static vk::Buffer AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr);
+
         static uint32 FindMemoryTypeIndex(vk::MemoryPropertyFlags required, 
             vk::MemoryPropertyFlags preferred = static_cast<vk::MemoryPropertyFlags>(0));
-        std::optional<const Header*> FindHeader(void* ptr) const;
+        [[nodiscard]] std::optional<const Header*> FindHeader(void* ptr) const;
 
         void GetAllocationInfo(VmaVirtualAllocation pAlloc, VmaVirtualAllocationInfo* pAllocInfo) const;
-
-        vk::DeviceMemory GetBaseGPUAddress() const { return m_GPUBaseAddress; }
+        
+        const vk::DeviceMemory& GetBaseGPUAddress() const { return m_GPUBaseAddress; }
         vk::DeviceSize GetGPUBaseOffset() const { return m_GPUOffset; }
         void* GetBaseCPUAddress() const { return m_pCPUBaseAddress; }
         bool IsHostMapped() const { return m_bHostMapped; }

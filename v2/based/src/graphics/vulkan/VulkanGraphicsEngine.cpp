@@ -158,7 +158,7 @@ namespace based
     static VmaAllocator s_pAllocatorTemp = nullptr; // We store the allocator here so that the Graphics Engine can grab it later
     void SetupGraphicsPools()
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         auto pInstance = static_cast<VkInstance>(GE.GetGlobalInstance());
         auto& device = GE.GetDevice();
 
@@ -247,7 +247,7 @@ namespace based
         vk::PhysicalDeviceMemoryProperties2 memProperties2{};
         memProperties2.pNext = &budgetProperties;
         
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         GE.GetPhysicalDevice().getMemoryProperties2(&memProperties2);
 
         vk::DeviceSize nTotalMemory = 0;
@@ -269,7 +269,7 @@ namespace based
         vk::PhysicalDeviceMemoryProperties2 memProperties2{};
         memProperties2.pNext = &budgetProperties;
         
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         GE.GetPhysicalDevice().getMemoryProperties2(&memProperties2);
 
         vk::DeviceSize nAvailableMemory = 0;
@@ -331,9 +331,6 @@ namespace based
             vAcceptableMemTypeFlags[1] |= vk::MemoryPropertyFlagBits::eDeviceLocal;
         }
         
-        // Tier 0 will evaluate to VISIBLE | COHERENT | CACHED, which I don't think most modern desktop GPUs support
-        // This is okay because the index evaluation will simply fail and be skipped, and we'll fall back to tier 1, which
-        // will only be VISIBLE | CACHED, which should be supported
         if (HasBit(eRequirements, eGPUMemoryRequirements::kCPUReadbackRequired))
         {
             BASED_ASSERT(!HasBit(eRequirements, eGPUMemoryRequirements::kNoCPU), "If CPU Visibility is required, you cannot have the NoCPU flag!");
@@ -387,7 +384,7 @@ namespace based
         // Multiple memory type indices can use the same heap, so we group our pools by the heap they fall into when
         // checking if there's enough memory for our pools
         std::unordered_map<uint32, size_t> sizesByHeapMap;
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         auto device = GE.GetPhysicalDevice();
         
         vk::PhysicalDeviceMemoryProperties memProps;
@@ -425,7 +422,12 @@ namespace based
 
         return true;
     }
-    
+
+    void VulkanGraphicsEngine::SubmitTransfer(const vk::SubmitInfo& submitInfo, const vk::Fence& fence) const
+    {
+        m_TransferQueue.submit(submitInfo, fence);
+    }
+
     const vk::AllocationCallbacks* VulkanGraphicsEngine::GetAllocationCallbacks()
     {
         static vk::AllocationCallbacks allocCallbacks;
@@ -445,7 +447,7 @@ namespace based
 
     vk::DeviceSize VulkanGraphicsEngine::GetMaxHeapSizeForMemoryType(uint32 nMemoryTypeIndex)
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         vk::PhysicalDeviceMemoryProperties memProperties = GE.GetPhysicalDevice().getMemoryProperties();
 
@@ -456,7 +458,7 @@ namespace based
 
     vk::DeviceSize VulkanGraphicsEngine::GetCurrentHeapSizeForMemoryType(uint32 nMemoryTypeIndex)
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         vk::PhysicalDeviceMemoryProperties memProperties = GE.GetPhysicalDevice().getMemoryProperties();
 
@@ -476,7 +478,7 @@ namespace based
 
     void VulkanGraphicsEngine::LogAllHeaps()
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         vk::PhysicalDeviceMemoryProperties memProperties = GE.GetPhysicalDevice().getMemoryProperties();
         
@@ -534,9 +536,27 @@ namespace based
         return nTextureFormat;
     }
 
+    uint32 VulkanGraphicsEngine::GetQueueFamilyIndexForType(eQueueType nType) const
+    {
+        switch (nType)
+        {
+        case eQueueType::kNone:
+            return vk::QueueFamilyIgnored;
+        case eQueueType::kGraphics:
+            return GetGraphicsQueueFamilyIndex();
+        case eQueueType::kCompute:
+            return GetComputeQueueFamilyIndex();
+        case eQueueType::kTransfer:
+            return GetTransferQueueFamilyIndex();
+        }
+
+        BASED_ASSERT(false, "Unreachable!");
+        return vk::QueueFamilyIgnored;
+    }
+
     static void SetupVMA()
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         auto pInstance = static_cast<VkInstance>(GE.GetGlobalInstance());
         auto& device = GE.GetDevice();
 
@@ -647,25 +667,50 @@ namespace based
         m_PhysicalDevice.getQueueFamilyProperties(&nQueueFamilyCount, nullptr);
         std::vector<vk::QueueFamilyProperties> vQueueFamProperties(nQueueFamilyCount);
         m_PhysicalDevice.getQueueFamilyProperties(&nQueueFamilyCount, vQueueFamProperties.data());
+        
+        SetupGraphicsQueueFamily(vQueueFamProperties);
 
-        uint32 nQueueFamily = 0;
-        for (uint i = 0; i < vQueueFamProperties.size(); ++i)
-        {
-            if (vQueueFamProperties[i].queueFlags & vk::QueueFlagBits::eGraphics
-                && vQueueFamProperties[i].queueFlags & vk::QueueFlagBits::eCompute)
+        SetupComputeQueueFamily(vQueueFamProperties);
+
+        SetupTransferQueueFamily(vQueueFamProperties);
+
+        // Queue Family Index -> Number of queues available, Number of queues required
+        std::unordered_map<uint32, std::pair<uint32, uint32>> queueFamilyIndexToNumQueues;
+
+        auto addUniqueFamily = [&](uint32 family) {
+            if (!queueFamilyIndexToNumQueues.contains(family))
             {
-                nQueueFamily = i;
-                break;
+                queueFamilyIndexToNumQueues[family] =
+                    {
+                        vQueueFamProperties[family].queueCount,
+                        1
+                    };
+            } else
+            {
+                queueFamilyIndexToNumQueues[family].second++;
             }
-        }
-        BASED_ASSERT(PlatformEngine::CanPresentToWindow(m_PhysicalDevice, nQueueFamily), "Platform can't present to window!");
+        };
 
-        // Logical device setup
-        const float fQueuePriorities = 1.0f;
-        vk::DeviceQueueCreateInfo queueCI;
-        queueCI.setQueueFamilyIndex(nQueueFamily)
-                .setQueueCount(1)
-                .setPQueuePriorities(&fQueuePriorities);
+        addUniqueFamily(m_nGraphicsQueueFamilyIndex);
+        addUniqueFamily(m_nComputeQueueFamilyIndex);
+        addUniqueFamily(m_nTransferQueueFamilyIndex);
+
+        m_nNumUniqueQueueFamilies = queueFamilyIndexToNumQueues.size();
+
+        std::vector<vk::DeviceQueueCreateInfo> vDeviceQueueCIs(m_nNumUniqueQueueFamilies);
+        
+        std::array<float, 3> queuePriorities{1.0f, 1.0f, 1.0f};
+
+        for (const auto& [nQueueFamilyIndex, infoPair] : queueFamilyIndexToNumQueues)
+        {
+            const auto& [nNumQueuesAvailable, nNumQueuesRequested] = infoPair;
+            
+            vk::DeviceQueueCreateInfo& queueCI = vDeviceQueueCIs[nQueueFamilyIndex];
+            queueCI
+                .setQueueFamilyIndex(nQueueFamilyIndex)
+                .setQueueCount(std::min(nNumQueuesAvailable, nNumQueuesRequested))
+                .setPQueuePriorities(queuePriorities.data());
+        }
 
         const std::vector<const char*> vDeviceExtensions{ vk::KHRSwapchainExtensionName, vk::EXTMemoryBudgetExtensionName };
         vk::PhysicalDeviceVulkan12Features enabledVk12Features;
@@ -673,7 +718,8 @@ namespace based
                             .setShaderSampledImageArrayNonUniformIndexing(true)
                             .setDescriptorBindingVariableDescriptorCount(true)
                             .setRuntimeDescriptorArray(true)
-                            .setBufferDeviceAddress(true);
+                            .setBufferDeviceAddress(true)
+                            .setTimelineSemaphore(true);
         vk::PhysicalDeviceVulkan13Features enabledVk13Features;
         enabledVk13Features.setPNext(&enabledVk12Features)
                             .setSynchronization2(true)
@@ -683,8 +729,8 @@ namespace based
 
         vk::DeviceCreateInfo deviceCI;
         deviceCI.setPNext(&enabledVk13Features)
-                .setQueueCreateInfoCount(1)
-                .setPQueueCreateInfos(&queueCI)
+                .setQueueCreateInfoCount(static_cast<uint32>(vDeviceQueueCIs.size()))
+                .setPQueueCreateInfos(vDeviceQueueCIs.data())
                 .setEnabledExtensionCount(static_cast<uint32>(vDeviceExtensions.size()))
                 .setPpEnabledExtensionNames(vDeviceExtensions.data())
                 .setPEnabledFeatures(&enabledVk10Features);
@@ -692,7 +738,29 @@ namespace based
         volkLoadDevice(m_Device);
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_Device);
 
-        m_Device.getQueue(nQueueFamily, 0, &m_Queue);
+        uint32_t nGraphicsIndex = 0;
+        uint32_t nComputeIndex = 0;
+        uint32_t nTransferIndex = 0;
+
+        if (m_nComputeQueueFamilyIndex == m_nGraphicsQueueFamilyIndex)
+            nComputeIndex = 1;
+
+        if (m_nTransferQueueFamilyIndex == m_nGraphicsQueueFamilyIndex)
+            nTransferIndex = 1;
+
+        if (m_nTransferQueueFamilyIndex == m_nComputeQueueFamilyIndex)
+            nTransferIndex = nComputeIndex + 1;
+
+        m_Device.getQueue(m_nGraphicsQueueFamilyIndex, nGraphicsIndex, &m_GraphicsQueue);
+        m_Device.getQueue(m_nComputeQueueFamilyIndex, nComputeIndex, &m_ComputeQueue);
+        m_Device.getQueue(m_nTransferQueueFamilyIndex, nTransferIndex, &m_TransferQueue);
+
+        BASED_ASSERT_FMT(m_GraphicsQueue, "Couldn't get a valid graphics queue for index {}, family {}",
+            nGraphicsIndex, m_nGraphicsQueueFamilyIndex);
+        BASED_ASSERT_FMT(m_ComputeQueue, "Couldn't get a valid compute queue for index {}, family {}",
+            nGraphicsIndex, m_nComputeQueueFamilyIndex);
+        BASED_ASSERT_FMT(m_TransferQueue, "Couldn't get a valid transfer queue for index {}, family {}",
+            nGraphicsIndex, m_nTransferQueueFamilyIndex);
 
         // Setup VMA and mem pools
         SetupVMA();
@@ -760,5 +828,121 @@ namespace based
 #ifdef BASED_CONFIG_DEBUG
         m_Instance.destroyDebugUtilsMessengerEXT(m_Messenger, GetAllocationCallbacks());
 #endif
+    }
+
+    void VulkanGraphicsEngine::SetupGraphicsQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps)
+    {
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
+            
+            if (bHasGraphics)
+            {
+                m_nGraphicsQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        BASED_ASSERT(m_nGraphicsQueueFamilyIndex != kInvalidQueueFamilyIndex, "Could not find a valid graphics queue!");
+        
+        BASED_ASSERT(PlatformEngine::CanPresentToWindow(m_PhysicalDevice, m_nGraphicsQueueFamilyIndex), "Platform can't present to window!");    
+    }
+    
+    void VulkanGraphicsEngine::SetupComputeQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps)
+    {
+        // Prefer a compute-only queue...
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
+
+            const bool bHasCompute = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eCompute) != vk::QueueFlags{};
+
+            const bool bHasTransfer = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eTransfer) != vk::QueueFlags{};
+            
+            if (!bHasGraphics && bHasCompute && !bHasTransfer)
+            {
+                m_nComputeQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        if (m_nComputeQueueFamilyIndex != kInvalidQueueFamilyIndex) return;
+
+        // ...or at least one that doesn't also support graphics (so they can be parallelized)...
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
+
+            const bool bHasCompute = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eCompute) != vk::QueueFlags{};
+
+            if (!bHasGraphics && bHasCompute)
+            {
+                m_nComputeQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        if (m_nComputeQueueFamilyIndex != kInvalidQueueFamilyIndex) return;
+
+        // ...or just any queue that supports compute.
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            if ((vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eCompute) != vk::QueueFlags{})
+            {
+                m_nComputeQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        BASED_ASSERT(m_nComputeQueueFamilyIndex != kInvalidQueueFamilyIndex, "Could not find a valid compute queue!");
+    }
+    
+    void VulkanGraphicsEngine::SetupTransferQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps)
+    {
+        // Prefer a transfer-only queue...
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
+
+            const bool bHasCompute = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eCompute) != vk::QueueFlags{};
+
+            const bool bHasTransfer = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eTransfer) != vk::QueueFlags{};
+            
+            if (!bHasGraphics && !bHasCompute && bHasTransfer)
+            {
+                m_nTransferQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        if (m_nTransferQueueFamilyIndex != kInvalidQueueFamilyIndex) return;
+
+        // ...or at least one that doesn't also support graphics (so they can be parallelized)...
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
+
+            const bool bHasTransfer = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eTransfer) != vk::QueueFlags{};
+
+            if (!bHasGraphics && bHasTransfer)
+            {
+                m_nTransferQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        if (m_nTransferQueueFamilyIndex != kInvalidQueueFamilyIndex) return;
+
+        // ...or just any queue that supports transfer.
+        for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
+        {
+            if ((vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eTransfer) != vk::QueueFlags{})
+            {
+                m_nTransferQueueFamilyIndex = i;
+                break;
+            }
+        }
+
+        BASED_ASSERT(m_nTransferQueueFamilyIndex != kInvalidQueueFamilyIndex, "Could not find a valid transfer queue!");
     }
 }

@@ -1,6 +1,8 @@
 ﻿#pragma once
-#include "core/UUID.h"
-#include "memory/PlatformMemUtils.h"
+
+#include "../core/UUID.h"
+#include "../memory/PlatformMemUtils.h"
+
 #include "SystemTexture.h"
 #include "TextureEnums.h"
 
@@ -13,10 +15,12 @@ namespace based
         friend class ResourceManager;
     public:
 
-        TextureBuilder& SetName(const char* pStrName)
+        TextureBuilder& SetName(std::string_view strName)
         {
-            strncpy(m_strName, pStrName, sizeof(m_strName) - 1);
-            m_strName[sizeof(m_strName) - 1] = '\0';
+            if (strName.empty()) return *this;
+            
+            size_t stLength = strName.copy(m_strName, strName.size());
+            m_strName[stLength] = '\0';
             return *this;
         }
 
@@ -115,6 +119,5 @@ namespace based
         eTextureFlags m_nFlags;
         eTextureFormat m_eFormat;
         eTextureType m_eTextureType;
-        
     };
 }

@@ -8,9 +8,17 @@ namespace based
         kStorage,
         kVertexIndex
     };
+
+    enum class eBufferAccess : uint8
+    {
+        kRead,
+        kWrite,
+        kReadWrite
+    };
     
     class IGpuBuffer : public NonCopyable
     {
+        friend class ScopedMapping;
     public:
         IGpuBuffer() = default;
         virtual ~IGpuBuffer() = default;
@@ -19,7 +27,10 @@ namespace based
         {
             friend class IGpuBuffer;
         public:
-            ~ScopedMapping() = default;
+            ~ScopedMapping()
+            {
+                m_BufferRef.get().Unmap();
+            }
 
             template <typename T>
             T& operator[](const size_t& index) noexcept
@@ -95,6 +106,11 @@ namespace based
                 Iterator begin() { return Iterator(m_pBaseAddress, m_stStride); }
                 Iterator end() { return Iterator(m_pBaseAddress + (m_nNumElements * m_stStride), m_stStride); }
 
+                bool IsValid() const noexcept
+                {
+                    return m_pBaseAddress != nullptr && m_nNumElements > 0 && m_stStride > 0;
+                }
+
             private:
                 uint8* m_pBaseAddress;
                 size_t m_nNumElements;
@@ -109,7 +125,8 @@ namespace based
             }
             
         private:
-            ScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
+            ScopedMapping(IGpuBuffer& bufferRef, void* pBaseAddress, size_t nNumElements, size_t stElementSize)
+                : m_BufferRef(bufferRef)
             {
                 BASED_ASSERT(pBaseAddress, "Don't pass a nullptr to ScopedMapping!");
                 m_pBaseAddress = static_cast<uint8*>(pBaseAddress);
@@ -117,6 +134,7 @@ namespace based
                 m_stElementSize = stElementSize;
             }
 
+            std::reference_wrapper<IGpuBuffer> m_BufferRef;
             uint8* m_pBaseAddress = nullptr;
             size_t m_nNumElements = 0;
             size_t m_stElementSize = 0;
@@ -130,7 +148,12 @@ namespace based
             return SetRaw(data.data(), data.size(), sizeof(T), m_eBufferType);
         }
 
-        virtual ScopedMapping GetMapping() const = 0;
+        virtual ScopedMapping GetMapping(eBufferAccess nBufferAccess) = 0;
+
+        size_t GetNumElements() const { return m_nNumElements; }
+        size_t GetElementSize() const { return m_stElementSize; }
+
+        bool IsCreated() const { return m_bCreated; }
 
     private:
         virtual bool Create(
@@ -146,14 +169,21 @@ namespace based
             size_t stElementSize,
             eBufferType eBufferType = eBufferType::kUniform) = 0;
 
+        virtual uint8* Map(eBufferAccess nBufferAccess) = 0;
+        // Returns true if a transfer operation needs to be performed
+        virtual bool Unmap() = 0;
+
     protected:
-        static ScopedMapping MakeScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
+        ScopedMapping MakeScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
         {
-            return ScopedMapping(pBaseAddress, nNumElements, stElementSize);
+            return { *this, pBaseAddress, nNumElements, stElementSize };
         }
 
         size_t m_nNumElements = 0;
         size_t m_stElementSize = 0;
         eBufferType m_eBufferType = eBufferType::kUniform;
+        eBufferAccess m_eLastBufferAccess = eBufferAccess::kRead;
+        bool m_bIsMapped = false;
+        bool m_bCreated = false;
     };
 }

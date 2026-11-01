@@ -38,7 +38,7 @@ namespace based
             nImageAspect |= vk::ImageAspectFlagBits::eColor;
         }
 
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         vk::ImageViewCreateInfo viewCI{};
         viewCI
@@ -125,7 +125,7 @@ namespace based
         }
         vk::Image* pImage = &s_imageAllocationMap[textureBuilder.GetUUID()];
 
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         check(GE.GetDevice().createImage(&imageCI, GE.GetAllocationCallbacks(), pImage));
 
         vk::MemoryRequirements memRequirements;

@@ -2,11 +2,14 @@
 #include "graphics/GraphicsEngine.h"
 #include "graphics/RenderManager.h"
 
+#include "graphics/PlatformGraphicsContext.h"
 #include "graphics/RenderSystem.h"
 #include "memory/MemoryPoolHeader.h"
 
 namespace based
 {
+    static thread_local PlatformGraphicsContext s_ThreadGraphicsContexts[RenderManager::kFramesInFlight];
+    
     RenderManager* RenderManager::Create()
     {
         static bool bDoOnce = false;
@@ -54,6 +57,11 @@ namespace based
         // TODO: Update Render Graph
 
         return m_vGraphicsSystems.back()->GetUUID();
+    }
+
+    IGraphicsContext& RenderManager::GetGraphicsContext() const
+    {
+        return s_ThreadGraphicsContexts[m_nCurrentFrameInFlightIndex];
     }
 
     void RenderManager::Shutdown()

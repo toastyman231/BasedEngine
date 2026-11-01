@@ -1,13 +1,8 @@
 #include "based/main.h"
 
-namespace enchantum {
-    using namespace std::string_view_literals;
-
-    template <>
-    inline constexpr auto entries<based::ePoolIdentifier> = std::array{
-        std::pair{based::ePoolIdentifier::kPersistentPool, "PersistentPool"sv},
-    };
-}
+#include "based/core/Handle.h"
+#include "based/graphics/PlatformGraphicsContext.h"
+#include "based/graphics/RenderManager.h"
 
 namespace based
 {
@@ -18,9 +13,23 @@ namespace based
         void Initialize() override
         {
             BASED_INFO("=======================   INITIALIZING SANDBOX    =======================");
-            BASED_INFO("======================= DONE INITIALIZING SANDBOX =======================");
 
-            BASED_TRACE("Pool: {}", ePoolIdentifier::kPersistentPool);
+            PlatformGraphicsContext& GC = GetVulkanContext(Engine::Instance().GetRenderManager().GetGraphicsContext());
+            GC.Initialize();
+            GC.BeginRender();
+            
+            MeshBuilder<> builder;
+            builder.SetName("Test");
+            builder.SetVertices({
+                { .position = {  0.0f, -0.5f, 0.0f}, .normal = {0.0f, 0.0f, 0.0f}, .uv = {0.5f, 0.0f}},
+                { .position = {  0.5f,  0.5f, 0.0f}, .normal = {0.0f, 0.0f, 0.0f}, .uv = {1.0f, 1.0f}},
+                { .position = { -0.5f,  0.5f, 0.0f}, .normal = {0.0f, 0.0f, 0.0f}, .uv = {0.0f, 1.0f}},
+            });
+            builder.SetIndices({0, 1, 2});
+
+            auto hMesh = Engine::Instance().GetResourceManager().CreateMesh(builder);
+            
+            BASED_INFO("======================= DONE INITIALIZING SANDBOX =======================");
         }
         
         void Update(float fDeltaTime) override

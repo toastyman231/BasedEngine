@@ -150,7 +150,23 @@ project "Sandbox"
             "-g2" -- Required for debug stacks
         }
     filter {}
-    
+
+    -- Graphics API
+    filter "system:windows or linux or android"
+        VULKAN_SDK_VER = "1.4.341.1"
+        includedirs
+        {
+            ENGINE_DIR .. "/external/Private/VulkanSDK/" .. VULKAN_SDK_VER .. "/Include",
+        }
+
+        defines
+        {
+            "BASED_USE_VULKAN",
+            "VULKAN_HPP_DISPATCH_LOADER_DYNAMIC=1",
+            "VK_NO_PROTOTYPES"
+        }
+    filter {}
+
     filter "configurations:Debug*"
         runtime "Debug"
         editandcontinue "off"

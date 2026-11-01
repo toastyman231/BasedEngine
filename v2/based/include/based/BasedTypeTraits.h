@@ -31,6 +31,12 @@ namespace based
         { t.EndRender() } -> std::same_as<void>;
     };
 
+    template <typename T>
+    concept IsIndexType = requires(T t)
+    {
+        std::is_same_v<T, uint16> || std::is_same_v<T, uint32>;
+    };
+
     // C++23 Type Traits back-ported to C++20
 
 #if __cplusplus == 202002L || (defined(_MSVC_LANG) && _MSVC_LANG == 202002L)

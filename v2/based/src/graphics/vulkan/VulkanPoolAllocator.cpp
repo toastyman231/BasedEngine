@@ -14,7 +14,7 @@ namespace based
 {
     uint32 VulkanPoolAllocator::FindMemoryTypeIndex(vk::MemoryPropertyFlags required, vk::MemoryPropertyFlags preferred)
     {
-        static VulkanGraphicsEngine& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         VmaAllocationCreateInfo ci{};
         ci.requiredFlags = static_cast<VkMemoryPropertyFlags>(required);
@@ -46,7 +46,7 @@ namespace based
     {
         AllocatorScope ac(ePoolIdentifier::kPersistentPool);
         
-        static VulkanGraphicsEngine& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         m_CreationFlags = flags;
 
         VmaPoolCreateInfo poolCI{
@@ -85,35 +85,6 @@ namespace based
         {
             m_pCPUBaseAddress = AllocateSystemMemory(poolDescriptor.m_stPoolSize, true, false, false);
         }
-        
-        // If this pool can be used for buffers, then bind a megabuffer with every kind of usage,
-        // which we will parcel out offsets into for our individual buffers
-        if (HasBit(flags, eVulkanPoolUsage::kAllBufferUsage))
-        {
-            vk::BufferUsageFlags allUsages =
-                  vk::BufferUsageFlagBits::eVertexBuffer
-                | vk::BufferUsageFlagBits::eIndexBuffer
-                | vk::BufferUsageFlagBits::eUniformBuffer
-                | vk::BufferUsageFlagBits::eStorageBuffer
-                | vk::BufferUsageFlagBits::eIndirectBuffer
-                | vk::BufferUsageFlagBits::eTransferSrc
-                | vk::BufferUsageFlagBits::eTransferDst
-                | vk::BufferUsageFlagBits::eUniformTexelBuffer
-                | vk::BufferUsageFlagBits::eStorageTexelBuffer
-                | vk::BufferUsageFlagBits::eShaderDeviceAddress;
-
-            vk::BufferCreateInfo bufferCI{};
-            bufferCI.size = poolDescriptor.m_stPoolSize;
-            bufferCI.usage = allUsages;
-            bufferCI.sharingMode = vk::SharingMode::eExclusive;
-
-            vk::Buffer buffer;
-            if (GE.GetDevice().createBuffer(&bufferCI,
-                VulkanGraphicsEngine::GetAllocationCallbacks(), &buffer) != vk::Result::eSuccess)
-                return false;
-
-            GE.GetDevice().bindBufferMemory(buffer, m_GPUBaseAddress, blockInfo.offset);
-        }
 
         // Everything, even textures is actually just an offset into a big pre-allocated buffer
         VmaVirtualBlockCreateInfo virtualBlockCI{
@@ -131,7 +102,7 @@ namespace based
     {
         AllocatorScope ac(ePoolIdentifier::kPersistentPool);
         
-        VulkanGraphicsEngine& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
         // Because all of our pools are actually megabuffers, we can just free the base address before destroying the pool
         vmaFreeMemory(GE.m_Allocator, m_BaseAllocation);
@@ -177,6 +148,7 @@ namespace based
         
         auto maybeHeader = FindHeader(ptr);
         BASED_ASSERT_FMT(maybeHeader.has_value(), "Header could not be found for pointer {}!", ptr);
+        if (!maybeHeader.has_value()) return;
 
         const Header* pHeader = maybeHeader.value();
         vmaVirtualFree(m_VirtualBlock, pHeader->m_Alloc);
@@ -225,5 +197,70 @@ namespace based
         }
 
         return poolStats;
+    }
+
+    vk::Buffer VulkanPoolAllocator::AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr)
+    {
+        BASED_ASSERT(pOutPtr != nullptr, "Do not pass a nullptr!");
+        if (!pOutPtr) return nullptr;
+        
+        *pOutPtr = nullptr;
+        
+        void* ptr = MemoryManager::GraphicsMemAlign(bytes, alignment);
+        if (!ptr)
+        {
+            BASED_ERROR("Error allocating buffer!");
+            return nullptr;
+        }
+        
+        vk::BufferUsageFlags allUsages =
+                  vk::BufferUsageFlagBits::eVertexBuffer
+                | vk::BufferUsageFlagBits::eIndexBuffer
+                | vk::BufferUsageFlagBits::eUniformBuffer
+                | vk::BufferUsageFlagBits::eStorageBuffer
+                | vk::BufferUsageFlagBits::eIndirectBuffer
+                | vk::BufferUsageFlagBits::eTransferSrc
+                | vk::BufferUsageFlagBits::eTransferDst
+                | vk::BufferUsageFlagBits::eUniformTexelBuffer
+                | vk::BufferUsageFlagBits::eStorageTexelBuffer
+                | vk::BufferUsageFlagBits::eShaderDeviceAddress;
+
+        vk::BufferCreateInfo bufferCI{};
+        bufferCI.size = bytes;
+        bufferCI.usage = allUsages;
+        bufferCI.sharingMode = vk::SharingMode::eExclusive;
+
+        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
+
+        vk::Buffer result;
+        if (GE.GetDevice().createBuffer(&bufferCI,
+            VulkanGraphicsEngine::GetAllocationCallbacks(), &result) != vk::Result::eSuccess)
+        {
+            BASED_ERROR("Error creating buffer!");
+            MemoryManager::GraphicsMemFree(ptr);
+            return nullptr;
+        }
+
+        // If we got to this point the allocation succeeded, so the allocator is almost certainly still valid.
+        // Soooooo.... I'm just gonna skip validating this pointer
+        VulkanPoolAllocator* pAlloc = dynamic_cast<VulkanPoolAllocator*>(GetAllocator(*g_pCurrentGraphicsPool));
+
+        std::optional<const Header*> maybeHeader = pAlloc->FindHeader(ptr);
+        if (!maybeHeader.has_value())
+        {
+            BASED_ERROR("Could not find header for {}, but buffer allocation and creation went fine. We shouldn't be here?", ptr);
+            GE.GetDevice().destroyBuffer(result, VulkanGraphicsEngine::GetAllocationCallbacks());
+            MemoryManager::GraphicsMemFree(ptr);
+            return nullptr;
+        }
+        
+        const Header* pHeader = maybeHeader.value();
+        VmaVirtualAllocationInfo info{};
+        pAlloc->GetAllocationInfo(pHeader->m_Alloc, &info);
+
+        GE.GetDevice().bindBufferMemory(result, pAlloc->GetBaseGPUAddress(), info.offset);
+        *pOutPtr = ptr;
+
+        return result;
     }
 }

@@ -8,7 +8,7 @@ namespace based
 {
     void MainSceneRenderSystem::SetupAttachments()
     {
-        auto& GE = dynamic_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         auto& ResourceMan = Engine::Instance().GetResourceManager();
 
         TextureBuilder builder{};

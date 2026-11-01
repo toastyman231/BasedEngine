@@ -66,10 +66,10 @@ int main(int argc, char* argv[])
 #endif
 
     based::LogManager::Initialize();
-    based::BootstrapAllocator::DisableBootstrap();
     
     based::SetupMemoryPools();
     based::SetupThirdPartyMemoryCallbacks();
+    based::BootstrapAllocator::DisableBootstrap();
     based::AllocatorScope ac(based::ePoolIdentifier::kPersistentPool);
 
     const bool bSuccess = based::InitializeRootFileSystem();

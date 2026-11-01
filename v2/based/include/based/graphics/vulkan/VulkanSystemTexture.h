@@ -1,9 +1,9 @@
 ﻿#pragma once
 #include <vulkan/vulkan.hpp>
 
-#include "core/EnumMap.h"
-#include "graphics/TextureEnums.h"
-#include "memory/MemoryPoolHeader.h"
+#include "../../memory/MemoryPoolHeader.h"
+#include "../../core/EnumMap.h"
+#include "../TextureEnums.h"
 
 namespace based
 {

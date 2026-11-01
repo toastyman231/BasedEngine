@@ -1,7 +1,8 @@
 ﻿#pragma once
-#include "memory/MemoryManager.h"
-#include "memory/MemoryPoolHeader.h"
-#include "memory/PlatformMemUtils.h"
+
+#include "../memory/MemoryManager.h"
+#include "../memory/MemoryPoolHeader.h"
+#include "../memory/PlatformMemUtils.h"
 
 // Standard Library extensions
 

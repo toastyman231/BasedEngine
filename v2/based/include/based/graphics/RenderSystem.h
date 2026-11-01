@@ -23,11 +23,14 @@ namespace based
     private:
         UUID m_UUID;
     };
+
+    template <size_t N>
+    concept ValidAttachmentCount = N <= IGraphicsSystem::kMaxAttachments;
     
     class IRenderSystem : public IEngineSystem, public IGraphicsSystem
     {
         template <size_t N> 
-        requires (N <= kMaxAttachments)
+        requires ValidAttachmentCount<N>
         friend class IRenderSystemConfig;
     public:
         virtual void Initialize();
@@ -53,7 +56,7 @@ namespace based
     // Since the API classes constructor is private, we can't directly instantiate from it (which is what we want).
 
     // Default number of attachments is 2 (1 color, 1 depth/stencil)
-    template <size_t kNumAttachments = 2> requires (kNumAttachments <= IGraphicsSystem::kMaxAttachments)
+    template <size_t kNumAttachments = 2> requires ValidAttachmentCount<kNumAttachments>
     class IRenderSystemConfig : public IRenderSystem
     {
     protected:
