@@ -3,6 +3,7 @@
 #include "../core/stdx.h"
 #include "../graphics/Texture.h"
 #include "../graphics/Mesh.h"
+#include "../graphics/Shader.h"
 #include "../BasedTypeTraits.h"
 
 namespace based
@@ -143,6 +144,8 @@ namespace based
             
             return GetResourceTableFor<Mesh<VertexType, IndexType>>().InsertResource(pMesh);
         }
+
+        Handle<Shader> LoadShader(std::string_view strPath);
 
     private:
         ResourceManager() = default;

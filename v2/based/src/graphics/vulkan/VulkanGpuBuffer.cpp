@@ -2,7 +2,7 @@
 #include "graphics/vulkan/VulkanGpuBuffer.h"
 
 #include "Engine.h"
-#include "graphics/PlatformGraphicsContext.h"
+#include "graphics/GraphicsPlatformDefines.h"
 #include "graphics/RenderManager.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
 

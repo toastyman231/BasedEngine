@@ -1,9 +1,11 @@
 ﻿#include "pch.h"
 #include "memory/ResourceManager.h"
 
+#include "core/Defer.h"
+#include "core/FileSystem.h"
 #include "core/Handle.h"
-#include "graphics/SystemTexture.h"
 #include "graphics/Texture.h"
+#include "graphics/GraphicsPlatformDefines.h"
 #include "memory/MemoryPoolHeader.h"
 
 namespace based
@@ -89,6 +91,31 @@ namespace based
         }
 
         return Handle<Texture>::Null();
+    }
+
+    Handle<Shader> ResourceManager::LoadShader(std::string_view strPath)
+    {
+        Shader* pShader = new Shader(strPath);
+        bool bNeedsCleanup = false;
+        DEFER {
+            if (bNeedsCleanup) delete pShader;
+        };
+        
+        vfspp::IFilePtr pFile = FileSystem->OpenFile(pShader->GetPathString(), vfspp::IFile::FileMode::Read);
+        BASED_ASSERT_FMT(pFile, "Error opening file {}!", strPath);
+        if (!pFile)
+        {
+            bNeedsCleanup = true;
+            return Handle<Shader>::Null();
+        }
+
+        std::vector<uint8> vBuffer(pFile->Size());
+        pFile->Read(vBuffer);
+        pFile->Close();
+
+        pShader->Initialize(vBuffer);
+        
+        return GetResourceTableFor<Shader>().InsertResource(pShader);
     }
 
     ResourceManager* ResourceManager::Create()

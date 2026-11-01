@@ -3,7 +3,7 @@
 #include "../core/UUID.h"
 #include "../memory/PlatformMemUtils.h"
 
-#include "SystemTexture.h"
+#include "GraphicsPlatformDefines.h"
 #include "TextureEnums.h"
 
 namespace based

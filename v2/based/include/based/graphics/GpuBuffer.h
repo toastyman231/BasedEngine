@@ -1,5 +1,5 @@
 ﻿#pragma once
-#include "PlatformGpuBuffer.h"
+#include "GraphicsPlatformDefines.h"
 
 namespace based
 {

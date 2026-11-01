@@ -1,7 +1,7 @@
 #include "based/main.h"
 
 #include "based/core/Handle.h"
-#include "based/graphics/PlatformGraphicsContext.h"
+#include "based/graphics/GraphicsPlatformDefines.h"
 #include "based/graphics/RenderManager.h"
 
 namespace based

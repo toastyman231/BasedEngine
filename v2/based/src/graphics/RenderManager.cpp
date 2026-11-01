@@ -2,7 +2,7 @@
 #include "graphics/GraphicsEngine.h"
 #include "graphics/RenderManager.h"
 
-#include "graphics/PlatformGraphicsContext.h"
+#include "graphics/GraphicsPlatformDefines.h"
 #include "graphics/RenderSystem.h"
 #include "memory/MemoryPoolHeader.h"
 
