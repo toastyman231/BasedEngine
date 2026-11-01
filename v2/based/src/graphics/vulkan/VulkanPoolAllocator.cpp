@@ -199,12 +199,13 @@ namespace based
         return poolStats;
     }
 
-    vk::Buffer VulkanPoolAllocator::AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr)
+    vk::Buffer VulkanPoolAllocator::AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr, vk::DeviceAddress& outDeviceAddress)
     {
         BASED_ASSERT(pOutPtr != nullptr, "Do not pass a nullptr!");
         if (!pOutPtr) return nullptr;
         
         *pOutPtr = nullptr;
+        outDeviceAddress = 0;
         
         void* ptr = MemoryManager::GraphicsMemAlign(bytes, alignment);
         if (!ptr)
@@ -260,6 +261,10 @@ namespace based
 
         GE.GetDevice().bindBufferMemory(result, pAlloc->GetBaseGPUAddress(), info.offset);
         *pOutPtr = ptr;
+
+        vk::BufferDeviceAddressInfo bufferBDAInfo{};
+        bufferBDAInfo.setBuffer(result);
+        outDeviceAddress = GE.GetDevice().getBufferAddress(&bufferBDAInfo);
 
         return result;
     }

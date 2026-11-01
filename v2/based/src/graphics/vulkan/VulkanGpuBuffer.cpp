@@ -35,9 +35,11 @@ namespace based
 
         size_t stAlignment = GetAlignment(eBufferType);
         
-        m_Buffer = VulkanPoolAllocator::AllocateBuffer(nNumElements * stElementSize, stAlignment, &m_pBaseAddress);
+        m_Buffer = VulkanPoolAllocator::AllocateBuffer(nNumElements * stElementSize, stAlignment,
+            &m_pBaseAddress, m_DeviceAddress);
         BASED_ASSERT(m_pBaseAddress, "Could not allocate graphics memory!");
-        if (!m_pBaseAddress) return false;
+        BASED_ASSERT(m_DeviceAddress, "Could not get device address for buffer!");
+        if (!m_pBaseAddress || !m_DeviceAddress) return false;
 
         m_pOriginalAllocator = dynamic_cast<VulkanPoolAllocator*>(GetAllocator(*g_pCurrentGraphicsPool));
         BASED_ASSERT_FMT(m_pOriginalAllocator, "Could not get allocator for pool {}!", g_pCurrentGraphicsPool->GetPoolID());

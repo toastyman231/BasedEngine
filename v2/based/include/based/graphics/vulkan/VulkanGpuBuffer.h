@@ -40,6 +40,7 @@ namespace based
         vk::Buffer m_Buffer = nullptr;
         VulkanPoolAllocator* m_pOriginalAllocator = nullptr;
         void* m_pBaseAddress = nullptr; // May or may not be CPU visible, that's why we used ScopedMapping
+        vk::DeviceAddress m_DeviceAddress = 0;
 
         VulkanGpuBuffer* m_pStagingBuffer = nullptr; // CPU visible storage for the mapped data when staging is needed
 

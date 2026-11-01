@@ -46,7 +46,7 @@ namespace based
         [[nodiscard]] bool IsPointerFromAllocator(void* ptr) const override;
         PoolStats GetPoolStats(MemoryPoolHeader* pHeader) override;
 
-        [[nodiscard]] static vk::Buffer AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr);
+        [[nodiscard]] static vk::Buffer AllocateBuffer(size_t bytes, size_t alignment, void** pOutPtr, vk::DeviceAddress& outDeviceAddress);
 
         static uint32 FindMemoryTypeIndex(vk::MemoryPropertyFlags required, 
             vk::MemoryPropertyFlags preferred = static_cast<vk::MemoryPropertyFlags>(0));
