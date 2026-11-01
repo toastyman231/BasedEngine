@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+// Enable to test staging transfers
+//#define BASED_ALWAYS_USE_STAGING
+
 #if defined(_MSC_VER) && !defined(__clang__)
     #define BASED_WEAK(ReturnType, Name) \
         extern "C" ReturnType Name##_BasedWeakDefault(); \

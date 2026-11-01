@@ -20,22 +20,23 @@ namespace based
 
         static size_t GetAlignment(eBufferType nBufferType);
 
-        // Don't call this directly, prefer GpuBuffer::Destroy
-        void Destroy() override;
-        ScopedMapping GetMapping(eBufferAccess nBufferAccess) override;
-
         const vk::Buffer& GetBuffer() const { return m_Buffer; }
 
     private:
         VulkanGpuBuffer() = default;
         ~VulkanGpuBuffer() override = default;
 
-        bool Create(const char* pName, size_t nNumElements, size_t stElementSize, eBufferType eBufferType,
+    protected:
+        bool OnCreate(const char* pName, size_t nNumElements, size_t stElementSize, eBufferType eBufferType,
             void* pInitialData) override;
-        bool SetRaw(void* pData, size_t nNumElements, size_t stElementSize, eBufferType eBufferType) override;
-        uint8* Map(eBufferAccess nBufferAccess) override;
-        bool Unmap() override;
+        void OnDestroy() override;
+        bool OnSetRaw(void* pData, size_t nNumElements, size_t stElementSize, eBufferType eBufferType) override;
+        uint8* OnMap(eBufferAccess nBufferAccess) override;
+        bool OnUnmap() override;
 
+    private:
+        void Reset();
+        
         vk::Buffer m_Buffer = nullptr;
         VulkanPoolAllocator* m_pOriginalAllocator = nullptr;
         void* m_pBaseAddress = nullptr; // May or may not be CPU visible, that's why we used ScopedMapping

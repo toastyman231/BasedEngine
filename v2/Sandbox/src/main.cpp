@@ -16,7 +16,6 @@ namespace based
 
             PlatformGraphicsContext& GC = GetVulkanContext(Engine::Instance().GetRenderManager().GetGraphicsContext());
             GC.Initialize();
-            GC.BeginRender();
             
             MeshBuilder<> builder;
             builder.SetName("Test");

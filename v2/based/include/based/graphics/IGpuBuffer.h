@@ -20,6 +20,8 @@ namespace based
     {
         friend class ScopedMapping;
     public:
+        static constexpr size_t kMaxNameLength = 32;
+        
         IGpuBuffer() = default;
         virtual ~IGpuBuffer() = default;
         
@@ -29,7 +31,7 @@ namespace based
         public:
             ~ScopedMapping()
             {
-                m_BufferRef.get().Unmap();
+                m_BufferRef.get().OnUnmap();
             }
 
             template <typename T>
@@ -118,11 +120,14 @@ namespace based
             };
 
             template <typename T>
-            View<T> As() noexcept
+            View<T> As() & noexcept
             {
                 BASED_ASSERT(m_pBaseAddress, "Can't view a nullptr mapping!");
                 return View<T>(m_pBaseAddress, m_nNumElements, m_stElementSize);
             }
+
+            template <typename T>
+            View<T> As() && = delete; // Can't make a view from a temporary mapping
             
         private:
             ScopedMapping(IGpuBuffer& bufferRef, void* pBaseAddress, size_t nNumElements, size_t stElementSize)
@@ -140,45 +145,57 @@ namespace based
             size_t m_stElementSize = 0;
         };
         
-        virtual void Destroy() = 0;
+        void Destroy()
+        {
+            BASED_ASSERT(m_bCreated, "Cannot destroy a buffer that has not been created!");
+            if (!m_bCreated) return;
+            OnDestroy();
+            m_nNumElements = m_stElementSize = 0;
+            m_bIsMapped = m_bCreated = false;
+        }
 
         template <typename T>
         bool Set(std::span<const T> data)
         {
-            return SetRaw(data.data(), data.size(), sizeof(T), m_eBufferType);
+            return OnSetRaw(data.data(), data.size(), sizeof(T), m_eBufferType);
         }
 
-        virtual ScopedMapping GetMapping(eBufferAccess nBufferAccess) = 0;
+        ScopedMapping GetMapping(eBufferAccess nBufferAccess)
+        {
+            BASED_ASSERT(m_bCreated && !m_bIsMapped, "Bad state for Map!");
+            uint8* p = OnMap(nBufferAccess);
+            m_bIsMapped = true;
+            m_eLastBufferAccess = nBufferAccess;
+            return { *this, p, m_nNumElements, m_stElementSize };
+        }
 
+        std::string_view GetName() const { return m_strName; }
         size_t GetNumElements() const { return m_nNumElements; }
         size_t GetElementSize() const { return m_stElementSize; }
-
+        eBufferType GetType()    const { return m_eBufferType; }
         bool IsCreated() const { return m_bCreated; }
 
-    private:
-        virtual bool Create(
+    protected:
+
+        virtual bool   OnCreate(
             const char* pName,
             size_t nNumElements,
             size_t stElementSize,
             eBufferType eBufferType = eBufferType::kUniform,
             void* pInitialData = nullptr) = 0;
+        virtual void   OnDestroy() = 0;
+        virtual bool   OnSetRaw(void* pData, size_t nNumElements, size_t stElementSize, eBufferType eBufferType) = 0;
+        virtual uint8* OnMap(eBufferAccess nBufferAccess) = 0;
+        virtual bool   OnUnmap() = 0;
         
-        virtual bool SetRaw(
-            void* pData,
-            size_t nNumElements,
-            size_t stElementSize,
-            eBufferType eBufferType = eBufferType::kUniform) = 0;
-
-        virtual uint8* Map(eBufferAccess nBufferAccess) = 0;
-        // Returns true if a transfer operation needs to be performed
-        virtual bool Unmap() = 0;
-
-    protected:
         ScopedMapping MakeScopedMapping(void* pBaseAddress, size_t nNumElements, size_t stElementSize)
         {
             return { *this, pBaseAddress, nNumElements, stElementSize };
         }
 
+        // Making these protected allows GpuBuffer to access them since all these classes descend from NonCopyable
+        // Idk if that's really a best practice, but it does make my life easier
+        char m_strName[kMaxNameLength] = "Default Buffer";
         size_t m_nNumElements = 0;
         size_t m_stElementSize = 0;
         eBufferType m_eBufferType = eBufferType::kUniform;

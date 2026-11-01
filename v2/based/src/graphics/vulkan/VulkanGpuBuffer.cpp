@@ -2,19 +2,14 @@
 #include "graphics/vulkan/VulkanGpuBuffer.h"
 
 #include "Engine.h"
-#include "graphics/Mesh.h"
 #include "graphics/PlatformGraphicsContext.h"
 #include "graphics/RenderManager.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
-#include "memory/MemoryManager.h"
-
-// Enable to test staging transfers
-//#define BASED_ALWAYS_USE_STAGING
 
 namespace based
 {
-    bool VulkanGpuBuffer::Create(const char* pName, size_t nNumElements, size_t stElementSize, eBufferType eBufferType,
-        void* pInitialData)
+    bool VulkanGpuBuffer::OnCreate(const char* pName, size_t nNumElements, size_t stElementSize,
+        eBufferType eBufferType, void* pInitialData)
     {
         BASED_ASSERT(g_pCurrentGraphicsPool, "Can't allocate a buffer without a graphics pool set!");
         if (!g_pCurrentGraphicsPool) return false;
@@ -22,6 +17,17 @@ namespace based
         if (nNumElements == 0) return false;
         BASED_ASSERT(stElementSize > 0, "Don't create a buffer with no size!");
         if (stElementSize == 0) return false;
+
+        if (m_bCreated)
+        {
+            Destroy();
+        }
+
+        if (pName)
+        {
+            strncpy(m_strName, pName, kMaxNameLength - 1);
+            m_strName[kMaxNameLength - 1] = '\0';
+        }
 
         m_nNumElements = nNumElements;
         m_stElementSize = stElementSize;
@@ -38,17 +44,25 @@ namespace based
 
         if (pInitialData)
         {
-            void* pStagingAddress = Map(eBufferAccess::kWrite);
+            void* pStagingAddress = OnMap(eBufferAccess::kWrite);
 
             memcpy(pStagingAddress, pInitialData, nNumElements * stElementSize);
 
-            Unmap();
+            OnUnmap();
         }
 
         return true;
     }
 
-    bool VulkanGpuBuffer::SetRaw(void* pData, size_t nNumElements, size_t stElementSize, eBufferType eBufferType)
+    void VulkanGpuBuffer::OnDestroy()
+    {
+        // TODO: Deferred destroy queue (it only needs the pointer and what pool to dealloc from, so we can clear this object out safely)
+        //MemoryManager::GraphicsMemFree(m_pBaseAddress);
+
+        Reset();
+    }
+    
+    bool VulkanGpuBuffer::OnSetRaw(void* pData, size_t nNumElements, size_t stElementSize, eBufferType eBufferType)
     {
         BASED_ASSERT(m_pOriginalAllocator, "The allocator that was used to allocate this buffer is needed!");
         if (!m_pOriginalAllocator) return false;
@@ -57,16 +71,16 @@ namespace based
         BASED_ASSERT(stElementSize > 0, "Don't create a buffer with no size!");
         if (stElementSize == 0) return false;
 
-        void* pStagingAddress = Map(eBufferAccess::kWrite);
+        void* pStagingAddress = OnMap(eBufferAccess::kWrite);
 
         memcpy(pStagingAddress, pData, nNumElements * stElementSize);
 
-        Unmap();
+        OnUnmap();
 
         return true;
     }
-
-    uint8* VulkanGpuBuffer::Map(eBufferAccess nBufferAccess)
+    
+    uint8* VulkanGpuBuffer::OnMap(eBufferAccess nBufferAccess)
     {
         BASED_ASSERT(!m_bIsMapped, "Do not map an already mapped buffer! Unmap it first, then call this.");
         if (m_bIsMapped) return nullptr;
@@ -85,10 +99,14 @@ namespace based
         AllocatorScope ac(g_pCurrentMemoryPool, ePoolIdentifier::kStagingPool);
 
         m_pStagingBuffer = new VulkanGpuBuffer();
-        const bool bResult = m_pStagingBuffer->Create("StagingBuffer", m_nNumElements, m_stElementSize,
+        const bool bResult = m_pStagingBuffer->OnCreate("StagingBuffer", m_nNumElements, m_stElementSize,
             m_eBufferType, nullptr);
         BASED_ASSERT(bResult, "Could not Create staging buffer!");
-        if (!bResult) return nullptr;
+        if (!bResult)
+        {
+            Reset();
+            return nullptr;
+        }
 
         if (nBufferAccess == eBufferAccess::kRead || nBufferAccess == eBufferAccess::kReadWrite)
         {
@@ -99,12 +117,12 @@ namespace based
 
         return static_cast<uint8*>(m_pStagingBuffer->m_pBaseAddress);
     }
-
-    bool VulkanGpuBuffer::Unmap()
+    
+    bool VulkanGpuBuffer::OnUnmap()
     {
         BASED_ASSERT(m_bIsMapped, "Do not unmap a buffer that hasn't been mapped!");
         if (!m_bIsMapped) return false;
-
+        
         m_bIsMapped = false;
 
 #ifndef BASED_ALWAYS_USE_STAGING
@@ -132,6 +150,19 @@ namespace based
         return true;
     }
 
+    void VulkanGpuBuffer::Reset()
+    {
+        m_Buffer = nullptr;
+        m_pOriginalAllocator = nullptr;
+        m_pBaseAddress = nullptr;
+
+        m_pStagingBuffer = nullptr;
+
+        m_nCurrentQueueType = eQueueType::kNone;
+        m_nCurrentStage = vk::PipelineStageFlagBits2::eNone;
+        m_nCurrentAccess = vk::AccessFlagBits2::eNone;
+    }
+
     size_t VulkanGpuBuffer::GetAlignment(eBufferType nBufferType)
     {
         switch (nBufferType) {
@@ -144,22 +175,5 @@ namespace based
 
         // Unreachable
         return kVulkanDefaultBufferAlignment;
-    }
-
-    void VulkanGpuBuffer::Destroy()
-    {
-        // TODO: Deferred destroy queue (it only needs the pointer and what pool to dealloc from, so we can clear this object out safely)
-        //MemoryManager::GraphicsMemFree(m_pBaseAddress);
-        m_pOriginalAllocator = nullptr;
-        m_pBaseAddress = nullptr;
-        m_bCreated = false;
-    }
-    
-    IGpuBuffer::ScopedMapping VulkanGpuBuffer::GetMapping(eBufferAccess nBufferAccess)
-    {
-        BASED_ASSERT(m_pBaseAddress, "Need a base address to map!");
-        if (!m_pBaseAddress) return MakeScopedMapping(nullptr, 0, 0);
-        
-        return MakeScopedMapping(Map(nBufferAccess), m_nNumElements, m_stElementSize);
     }
 }

@@ -220,13 +220,13 @@ namespace based
                 } else
                 {
                     BASED_WARN(
-                    "Error initializing pool {} with memory type index {}!\n"
-                    "                          Heap has: {} / {}, need {}.\n"
-                    "                          Attempting to fall back...",
-                    poolDescriptor.m_strPoolName, nMemoryTypeIndex,
-                    MemSize{GE.GetCurrentHeapSizeForMemoryType(nMemoryTypeIndex)},
-                    MemSize{GE.GetMaxHeapSizeForMemoryType(nMemoryTypeIndex)},
-                    MemSize{poolDescriptor.m_stPoolSize});
+                        "Error initializing pool {} with memory type index {}!\n"
+                        "                          Heap has: {} / {}, need {}.\n"
+                        "                          Attempting to fall back...",
+                        poolDescriptor.m_strPoolName, nMemoryTypeIndex,
+                        MemSize{GE.GetCurrentHeapSizeForMemoryType(nMemoryTypeIndex)},
+                        MemSize{GE.GetMaxHeapSizeForMemoryType(nMemoryTypeIndex)},
+                        MemSize{poolDescriptor.m_stPoolSize});
                 }
             }
 

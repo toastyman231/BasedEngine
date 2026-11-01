@@ -66,6 +66,11 @@ namespace based
         static constexpr bool IsResource = true;
 
         UUID GetUUID() const { return m_nUUID; }
+
+        GpuBuffer<VertexType, eBufferType::kVertexIndex>& GetMesh()
+        {
+            return m_VertexBuffer;
+        }
         
     private:
         Mesh() = default;

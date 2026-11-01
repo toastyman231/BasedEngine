@@ -100,8 +100,47 @@ struct fmt::formatter<T, std::enable_if_t<std::is_enum_v<T>, char>> : formatter<
     auto format(T e, format_context& ctx) const {
         std::string_view name = based::EnumToString(e);
         if (name.empty()) {
-            return formatter<std::string_view>::format(std::format("%i", based::to_underlying(e)), ctx);
+            return formatter<std::string_view>::format(std::format("{}", based::to_underlying(e)), ctx);
         }
         return formatter<std::string_view>::format(name, ctx);
+    }
+};
+
+template <>
+struct fmt::formatter<based::Vec2> : formatter<std::string>
+{
+    auto format(const based::Vec2& v, format_context& ctx) const
+    {
+        std::string output = std::format("X: {} Y: {}", v.x, v.y);
+        if (output.empty()) {
+            return formatter<std::string>::format("X: INVALID Y: INVALID", ctx);
+        }
+        return formatter<std::string>::format(output, ctx);
+    }
+};
+
+template <>
+struct fmt::formatter<based::Vec3> : formatter<std::string>
+{
+    auto format(const based::Vec3& v, format_context& ctx) const
+    {
+        std::string output = std::format("X: {} Y: {} Z: {}", v.x, v.y, v.z);
+        if (output.empty()) {
+            return formatter<std::string>::format("X: INVALID Y: INVALID Z: INVALID", ctx);
+        }
+        return formatter<std::string>::format(output, ctx);
+    }
+};
+
+template <>
+struct fmt::formatter<based::Vec4> : formatter<std::string>
+{
+    auto format(const based::Vec4& v, format_context& ctx) const
+    {
+        std::string output = std::format("X: {} Y: {} Z: {} W: {}", v.x, v.y, v.z, v.w);
+        if (output.empty()) {
+            return formatter<std::string>::format("X: INVALID Y: INVALID Z: INVALID W: INVALID", ctx);
+        }
+        return formatter<std::string>::format(output, ctx);
     }
 };
