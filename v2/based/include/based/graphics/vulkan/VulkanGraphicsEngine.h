@@ -5,6 +5,7 @@
 #include <vma/vk_mem_alloc.h>
 
 #include "../GraphicsEngine.h"
+#include "graphics/RenderManager.h"
 
 namespace based {
     enum class eQueueType : uint8;
@@ -53,6 +54,9 @@ namespace based
 
         std::vector<vk::Image> m_vSwapchainImages;
         std::vector<vk::ImageView> m_vSwapchainImageViews;
+
+        std::vector<vk::Semaphore> m_vRenderCompleteSemaphores;
+        std::array<vk::Semaphore, RenderManager::kFramesInFlight> m_ImageAcquiredSemaphores;
 
         VmaAllocator m_Allocator = nullptr;
 

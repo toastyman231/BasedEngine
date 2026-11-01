@@ -821,6 +821,19 @@ namespace based
                 });
             check(m_Device.createImageView(&viewCI, GetAllocationCallbacks(), &m_vSwapchainImageViews[i]));
         }
+
+        vk::SemaphoreCreateInfo semaphoreCI{};
+        
+        for (auto& m_ImageAcquiredSemaphore : m_ImageAcquiredSemaphores)
+        {
+            check(GetDevice().createSemaphore(&semaphoreCI, GetAllocationCallbacks(), &m_ImageAcquiredSemaphore));
+        }
+
+        m_vRenderCompleteSemaphores.resize(m_vSwapchainImages.size());
+        for (auto& semaphore : m_vRenderCompleteSemaphores)
+        {
+            check(GetDevice().createSemaphore(&semaphoreCI, GetAllocationCallbacks(), &semaphore));
+        }
     }
     
     void VulkanGraphicsEngine::Shutdown()
