@@ -12,4 +12,5 @@
     #else
         #define UniformParameter(T, name) ParameterBlock<T> name
         #define ParameterArray(T, num, name) StructuredBuffer<T> name
+    #endif
 #endif

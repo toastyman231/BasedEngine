@@ -77,6 +77,18 @@ from colorama import Style
 ENGINE_DIR          = Path(__file__).resolve().parent.parent
 COMPRESSONATOR_CLI  = ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "compressonator" / "compressonatorcli{}".format(globals.GetOSExtension())
 KTX_CLI             = ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "ktx" / "ktx{}".format(globals.GetOSExtension())
+SLANG_CLI           = ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "slang" / "slangc{}".format(globals.GetOSExtension())
+
+SHADER_TARGET_EXTENSIONS = {
+    "spirv": ".spv",
+    "dxil": ".dxil",
+    "dxbc": ".dxbc",
+    "hlsl": ".hlsl",
+    "glsl": ".glsl",
+    "wgsl": ".wgsl",
+    "metal": ".metal",
+    "cpp": ".cpp"
+}
 
 BULLET      = "•"
 CHECK       = "✓"
@@ -99,8 +111,7 @@ def get_project_name(path, override_name):
 
 def make_output_path(input_path, project_root, destination_root, extension_override=""):
     # If the file is inside PostBuildCopy, calculate relativity from ENGINE_DIR instead
-    if "PostBuildCopy" in input_path.parts:
-        # ENGINE_DIR is already globally defined at the top of your script
+    if "PostBuildCopy" in input_path.parts or input_path.is_relative_to(ENGINE_DIR):
         relative = input_path.relative_to(ENGINE_DIR)
     else:
         relative = input_path.relative_to(project_root)
@@ -304,6 +315,86 @@ def handle_texture_compression(path, source_path, destination_path, args, progre
         # Silent failure for non-image files
         return wrote_successfully
 
+def get_platform_shader_target(args, error_logger=None, override=None):
+    # Can use the override to do DX12 shaders on desktop
+    if args.target == "desktop" or args.target == "legacy-desktop":
+        return override if override else "spirv"
+    elif args.target == "web":
+        return "wgsl"
+    elif args.target == "ios":
+        return "metal"
+    elif args.target == "android":
+        return "spirv"
+    else:
+        if error_logger:
+            error_logger(f"Exception while getting shader target for platform {args.target} - Platform does not have a backend defined!")
+        return ""
+
+def handle_shader_compile(path, source_path, destination_path, args, progress_callback=None, error_logger=None):
+    if not path.is_file() or ".slang" not in path.name.lower():
+        return False
+
+    wrote_successfully = False
+
+    output_file = make_output_path(path, source_path, destination_path, SHADER_TARGET_EXTENSIONS[get_platform_shader_target(args, error_logger)])
+    output_dir = output_file.parent
+
+    if not args.force_shaders and output_file.exists():
+        if path.stat().st_mtime < output_file.stat().st_mtime:
+                if progress_callback:
+                    progress_callback(path.name, "skipped")
+                return True
+
+    start_time = time.time()
+
+    try:
+        if progress_callback:
+            progress_callback(path.name, "compiling")
+
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        shader_target = get_platform_shader_target(args, error_logger)
+        cmd = [str(SLANG_CLI)]
+        cmd.extend([str(path), "-target", str(shader_target), "-o", str(output_file)])
+
+        if shader_target == "spirv":
+            cmd.extend(["-fvk-use-entrypoint-name"])
+            cmd.extend(["-DBASED_USE_BUFFER_DEVICE_ADDRESS"])
+
+        result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
+
+        if result.returncode != 0:
+            if error_logger:
+                error_logger(f"Failed to compile {path.name}:\n"
+                             f"  Command: {' '.join(cmd)}\n"
+                             f"  Return Code: {result.returncode}\n"
+                             f"  Stdout: {result.stdout}\n"
+                             f"  Stderr: {result.stderr}\n")
+            if progress_callback:
+                progress_callback(path.name, "failed")
+            return False
+
+        if not output_file.exists():
+            if error_logger:
+                error_logger(f"Output file {output_file.name} was not created for {path.name}\n")
+            if progress_callback:
+                progress_callback(path.name, "failed")
+            return False
+
+        wrote_successfully = True
+
+        elapsed = time.time() - start_time
+        if progress_callback:
+            progress_callback(path.name, "completed", elapsed)
+
+        return True
+
+    except Exception as e:
+        if error_logger:
+            error_logger(f"Exception while processing {path.name}: {str(e)}\n       Path checked: {str(path)}\n")
+            error_logger(f"{traceback.format_exc()}")
+        return wrote_successfully
+
 def handle_copy(source, dest, progress_callback=None, error_logger=None):
     if not source.is_file():
         return False
@@ -333,8 +424,15 @@ def handle_copy(source, dest, progress_callback=None, error_logger=None):
         return False
 
 def handle_file(path, source_path, destination_path, args, progress_callback=None, error_logger=None):
+    # Shader source paths might include .h header files, we never need to process those
+    if ".h" in path.name.lower() or ".hpp" in path.name.lower():
+        return False
+
     # Try texture compression first
     handled = handle_texture_compression(path, source_path, destination_path, args, progress_callback, error_logger)
+
+    if not handled:
+        handled = handle_shader_compile(path, source_path, destination_path, args, progress_callback, error_logger)
     
     # If not a texture, just copy it
     if not handled:
@@ -360,7 +458,7 @@ def main():
                        help="Zstandard supercompression level. Range: 1-22")
     parser.add_argument("-t", "--target", default="desktop",
                        choices=["desktop", "legacy-desktop", "web", "ios", "android"],
-                       help="Target platform for texture compression")
+                       help="Target platform for texture compression and shader compilation")
     parser.add_argument("-j", "--jobs", type=int, default=8,
                        help="Number of parallel compression jobs (default: 8, GPU encoding allows more parallelism)")
     # Single character flags above, full word flags below
@@ -378,6 +476,10 @@ def main():
                        help="Strings to identify normal maps (default: normal)")
     parser.add_argument("--ci", action="store_true",
                         help="Run in CI / build-system mode (no colors, no unicode, no cursor control)")
+    parser.add_argument("--shader-args", nargs="+", default=None,
+                        help="Specify args to pass to Slangc, remember to add -- before your args.")
+    parser.add_argument("--force-shaders", action="store_true",
+                        help="Force build all shaders, even if they're up to date")
     
     args = parser.parse_args()
 
@@ -447,6 +549,8 @@ def main():
     elif sys.platform == "darwin":
         paths_to_search.append(ENGINE_DIR / "PostBuildCopy" / "MacOS")
 
+    paths_to_search.append(ENGINE_DIR / "based" / "shaders")
+
     paths_to_search.append(source_path / "Assets")
     paths_to_search.append(ENGINE_DIR / "Assets")
     
@@ -471,7 +575,7 @@ def main():
     num_jobs = args.jobs
     total_files = len(all_files)
     
-    print(f"Compressing textures using {num_jobs} parallel jobs")
+    print(f"Processing files using {num_jobs} parallel jobs")
     print(f"Total files: {total_files}\n")
     
     # Track active files and progress
@@ -520,7 +624,7 @@ def main():
         nonlocal completed, files_processed
 
         with active_lock:
-            if status == "compressing":
+            if status in ["compressing", "compiling"]:
                 active_files.append(filename)
             elif status in ["completed", "skipped", "failed", "copied", "copy_failed"]:
                 completed += 1
@@ -584,4 +688,9 @@ if __name__ == "__main__":
             f"KTX CLI not found at:\n  {KTX_CLI}"
         )
         sys.exit(1)
+    if not SLANG_CLI.exists():
+        print(
+            f"{Fore.RED}Error:{Style.RESET_ALL} "
+            f"Slang CLI not found at:\n  {SLANG_CLI}"
+        )
     main()

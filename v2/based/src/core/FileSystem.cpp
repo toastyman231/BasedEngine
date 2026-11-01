@@ -14,6 +14,7 @@
 #endif
 
 static vfspp::NativeFileSystemPtr g_pRootFs;
+static vfspp::NativeFileSystemPtr g_pEngineFs;
 
 namespace based
 {
@@ -30,6 +31,16 @@ namespace based
         if (maybeFs.has_value())
         {
             g_pRootFs = maybeFs.value();
+        }
+
+        maybeFs = FileSystem->CreateFileSystem<vfspp::NativeFileSystem>("/Engine", GetExecutableDirectory() + "/based");
+        if (maybeFs.has_value())
+        {
+            g_pEngineFs = maybeFs.value();
+        }
+
+        if (g_pRootFs && g_pEngineFs)
+        {
             bDoOnce = true;
             return true;
         }

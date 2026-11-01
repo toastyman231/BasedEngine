@@ -21,6 +21,8 @@ VSOutput VertexMain(VSInput input)
     output.vPos = float4(input.vPos, 1.0);
     output.vNormal = input.vNormal;
     output.vUV = input.vUV;
+    
+    return output;
 }
 
 [shader("fragment")]
