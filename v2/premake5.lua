@@ -155,11 +155,23 @@ workspace "based"
         project "Public"
             buildaction "None"
             kind "None"
-            location "../Intermediate"
+            location "Intermediate"
             files 
             {
                 "external/Public/**.*"
             }
+
+        project "EngineShaders"
+            buildaction "None"
+            kind "SharedItems"
+            location "Intermediate"
+            language "C++"
+            files
+            {
+                "based/shaders/**.h",
+                "based/shaders/**.slang"
+            }
+
     group ""
 
     group "Tools"

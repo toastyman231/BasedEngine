@@ -71,6 +71,7 @@ project "based"
     {
         EXTERNALS_DIR_PUBLIC,
         "include/based",
+        "shaders/",
         EXTERNALS_DIR_PRIVATE .. "assimp/include",
         EXTERNALS_DIR_PRIVATE .. "enchantum/include",
         EXTERNALS_DIR_PRIVATE .. "freetype/include",
