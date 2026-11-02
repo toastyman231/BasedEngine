@@ -27,8 +27,8 @@ namespace based
             builder.SetIndices({0, 1, 2});
 
             auto hMesh = Engine::Instance().GetResourceManager().CreateMesh(builder);
-
-            auto hShader = Engine::Instance().GetResourceManager().LoadShader("/Engine/shaders/Test.spv");
+            
+            auto hShader = Engine::Instance().GetResourceManager().LoadShader("/Engine/shaders/Test.{SHADER_EXTENSION}");
             
             BASED_INFO("======================= DONE INITIALIZING SANDBOX =======================");
         }

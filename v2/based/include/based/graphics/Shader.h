@@ -22,7 +22,8 @@ namespace based
         bool Initialize(std::span<uint8> data)
         {
             new(&m_PlatformShader) PlatformShader(data);
-            return m_PlatformShader.IsProperlyInitialized();
+            m_bInitialized = m_PlatformShader.IsProperlyInitialized();
+            return m_bInitialized;
         }
 
         std::string m_strPath = "UNINITIALIZED SHADER"; // Not a char array because I don't want to cap paths at a specific size

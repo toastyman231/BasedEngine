@@ -27,6 +27,22 @@ namespace based
         return name;
     }
 
+    const std::string& WindowsPlatformEngine::GetPlatformFolder()
+    {
+        static std::string name("PC");
+        return name;
+    }
+
+    const std::string& WindowsPlatformEngine::GetPlatformShaderExtension()
+    {
+#ifdef BASED_USE_VULKAN
+        static std::string name("spv");
+#else
+#error "Add an extension for this platform!"
+#endif
+        return name;
+    }
+
 #ifdef BASED_USE_VULKAN
     std::vector<const char*> WindowsPlatformEngine::GetVulkanInstanceExtensions()
     {

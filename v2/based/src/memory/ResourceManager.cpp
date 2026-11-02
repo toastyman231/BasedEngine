@@ -101,7 +101,7 @@ namespace based
             if (bNeedsCleanup) delete pShader;
         };
         
-        vfspp::IFilePtr pFile = FileSystem->OpenFile(pShader->GetPathString(), vfspp::IFile::FileMode::Read);
+        vfspp::IFilePtr pFile = FileSystem().OpenFile(pShader->GetPathString(), vfspp::IFile::FileMode::Read);
         BASED_ASSERT_FMT(pFile, "Error opening file {}!", strPath);
         if (!pFile)
         {

@@ -22,18 +22,19 @@ namespace based
     {
         static bool bDoOnce = false;
         BASED_ASSERT(!bDoOnce, "Trying to initialize the file system a second time!");
-        
-        FileSystem = std::make_shared<vfspp::VirtualFileSystem>();
+
+        SetupPathReplacements(g_PathReplacements);
 
         // TODO: Decide whether resource bundling should be release only or also in debug/development
+        // TODO: Map / to /PLATFORM while still allowing / to work for cross platform files
         auto maybeFs =
-            FileSystem->CreateFileSystem<vfspp::NativeFileSystem>("/", GetExecutableDirectory());
+            FileSystem().CreateFileSystem<vfspp::NativeFileSystem>("/", GetExecutableDirectory());
         if (maybeFs.has_value())
         {
             g_pRootFs = maybeFs.value();
         }
 
-        maybeFs = FileSystem->CreateFileSystem<vfspp::NativeFileSystem>("/Engine", GetExecutableDirectory() + "/based");
+        maybeFs = FileSystem().CreateFileSystem<vfspp::NativeFileSystem>("/Engine", GetExecutableDirectory() + "/based");
         if (maybeFs.has_value())
         {
             g_pEngineFs = maybeFs.value();
