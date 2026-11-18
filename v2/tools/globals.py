@@ -4,6 +4,7 @@ from pathlib import Path
 ENGINE_NAME = "based"
 ENGINE_DIR  = Path(__file__).resolve().parent.parent
 
+# Tools version, not engine version. Tbh I don't even really use this for anything
 V_MAJOR = 2
 V_MINOR = 1
 

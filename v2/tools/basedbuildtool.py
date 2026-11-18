@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import sys
+from collections.abc import Callable
+from pathlib import Path
 
 import basedshadertool
 import basedtexturetool
@@ -15,14 +17,19 @@ import time
 import ensure_tool_dependencies
 from colorama import init as colorama_init
 
-from tool_executor import Logger, ToolExecutor
+from tool_executor import Logger, ToolExecutor, ExecutionStatus
 
-def HandleCopy(source, dest, progress_callback=None, error_logger=None):
+
+def HandleCopy(source: Path, dest: Path,
+               progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
+               error_logger: Logger | None = None):
     if not source.is_file():
+        if progress_callback:
+            progress_callback(source.name, ExecutionStatus.SKIPPED)
         return False
     
     if progress_callback:
-        progress_callback(source.name, "copying")
+        progress_callback(source.name, ExecutionStatus.COPYING)
     
     dest.parent.mkdir(parents=True, exist_ok=True)
     
@@ -36,13 +43,13 @@ def HandleCopy(source, dest, progress_callback=None, error_logger=None):
             shutil.copy2(source, dest)
         
         if progress_callback:
-            progress_callback(source.name, "copied")
+            progress_callback(source.name, ExecutionStatus.COMPLETED)
         return True
     except Exception as e:
         if error_logger:
-            error_logger(f"Failed to copy {source.name}: {str(e)}\n")
+            error_logger.LogError(f"Failed to copy {source.name}: {str(e)}\n")
         if progress_callback:
-            progress_callback(source.name, "copy_failed")
+            progress_callback(source.name, ExecutionStatus.FAILED)
         return False
 
 def HandleFile(path, source_path, destination_path, args, progress_callback=None, error_logger=None):

@@ -15,7 +15,7 @@ import slangpy as spy
 
 import globals
 
-from tool_executor import Logger, ToolExecutor
+from tool_executor import Logger, ToolExecutor, ExecutionStatus
 
 SLANG_CLI = globals.ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "slang" / "slangc{}".format(globals.GetOSExtension())
 SHADER_TARGET_EXTENSIONS = {
@@ -45,7 +45,7 @@ def GetPlatformShaderTarget(args: argparse.Namespace, error_logger: Logger | Non
         return ""
 
 def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
-                        progress_callback: Callable[[str, str], None] | None = None,
+                        progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
                         error_logger: Logger | None = None):
     if not path.is_file() or ".slang" not in path.name.lower():
         return False
@@ -58,12 +58,12 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
     if not args.force_shaders and output_file.exists():
         if path.stat().st_mtime < output_file.stat().st_mtime:
                 if progress_callback:
-                    progress_callback(path.name, "skipped")
+                    progress_callback(path.name, ExecutionStatus.SKIPPED)
                 return True
 
     try:
         if progress_callback:
-            progress_callback(path.name, "compiling")
+            progress_callback(path.name, ExecutionStatus.COMPILING)
 
         output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -85,20 +85,20 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
                              f"  Stdout: {result.stdout}\n"
                              f"  Stderr: {result.stderr}\n")
             if progress_callback:
-                progress_callback(path.name, "failed")
+                progress_callback(path.name, ExecutionStatus.FAILED)
             return False
 
         if not output_file.exists():
             if error_logger:
                 error_logger.LogError(f"Output file {output_file.name} was not created for {path.name}\n")
             if progress_callback:
-                progress_callback(path.name, "failed")
+                progress_callback(path.name, ExecutionStatus.FAILED)
             return False
 
         wrote_successfully = True
 
         if progress_callback:
-            progress_callback(path.name, "completed")
+            progress_callback(path.name, ExecutionStatus.FAILED)
 
         return True
 

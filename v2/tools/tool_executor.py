@@ -7,6 +7,7 @@ from datetime import datetime
 import sys
 from pathlib import Path
 from typing import Callable
+from enum import Enum
 
 import globals
 from globals import Icons
@@ -47,12 +48,23 @@ class Logger:
         print(f"\n\n{Fore.RED}{self.icons.WARN()} Build interrupted! Log file saved to: {Style.RESET_ALL}{self.log_file}")
         sys.exit(1)
 
+class ExecutionStatus(Enum):
+    NONE = 0
+    COMPRESSING = 1
+    COMPILING = 2
+    COPYING = 3
+    COMPLETED = 4
+    SKIPPED = 5
+    FAILED = 6
+
 # Execute some function on a list of files
 class ToolExecutor:
     def __init__(self, file_list: list[Path], icons: Icons | None = None, logger: Logger | None = None,
                  num_jobs = 8, is_ci_mode = False):
         self.last_display_lines = 0
         self.completed = 0       # Files completed with a successful result
+        self.failed = 0          # Files completed with a failed result
+        self.skipped = 0         # Files skipped
         self.files_processed = 0 # Files completed with any result
         self.active_files: list[str] = []
         self.total_files = len(file_list)
@@ -96,14 +108,19 @@ class ToolExecutor:
 
         self.last_display_lines = len(lines)
 
-    def ProgressCallback(self, filename, status):
+    def ProgressCallback(self, filename, status: ExecutionStatus):
         with self.active_lock:
-            if status in ["compressing", "compiling", "copying"]:
+            if status in [ExecutionStatus.COPYING, ExecutionStatus.COMPILING, ExecutionStatus.COMPRESSING]:
                 self.active_files.append(filename)
-            elif status in ["completed", "skipped", "failed", "copied", "copy_failed"]:
+            elif status is not ExecutionStatus.NONE:
                 self.files_processed += 1
-                if status in ["completed", "skipped", "copied", "compiled"]:
-                    self.completed += 1
+                match status:
+                    case ExecutionStatus.COMPLETED:
+                        self.completed += 1
+                    case ExecutionStatus.FAILED:
+                        self.failed += 1
+                    case ExecutionStatus.SKIPPED:
+                        self.skipped += 1
                 if filename in self.active_files:
                     self.active_files.remove(filename)
 
@@ -111,9 +128,9 @@ class ToolExecutor:
             self.UpdateDisplay()
 
     def Execute(self,
-                handler: Callable[[Path, Path, Path, Namespace, Callable[[str, str], None] | None, Logger | None], bool],
+                handler: Callable[[Path, Path, Path, Namespace, Callable[[str, ExecutionStatus], None] | None, Logger | None], bool],
                 source_path: Path, destination_path: Path, args: Namespace,
-                progress_callback: Callable[[str, str], None] | None,
+                progress_callback: Callable[[str, ExecutionStatus], None] | None,
                 logger: Logger | None):
         print(f"Processing files using {self.num_jobs} parallel jobs")
         print(f"Total files: {self.total_files}\n")
@@ -146,7 +163,10 @@ class ToolExecutor:
             with self.active_lock:
                 self.ClearDisplay()
                 print(
-                    f"{Fore.GREEN}{self.icons.CHECK()} Completed: {self.files_processed}/{self.total_files} files processed {Style.RESET_ALL}")
+                    f"{Fore.BLUE}{self.icons.CHECK()} Processed: {self.files_processed}/{self.total_files} total files {Style.RESET_ALL}\n"
+                    f"{Fore.GREEN}{self.icons.CHECK()} Completed: {self.completed}/{self.files_processed} files processed {Style.RESET_ALL}\n"
+                    f"{Fore.RED}{self.icons.CHECK()} Failed: {self.failed}/{self.files_processed} files processed {Style.RESET_ALL}\n"
+                    f"{Fore.WHITE}{self.icons.CHECK()} Skipped: {self.skipped}/{self.files_processed} files processed {Style.RESET_ALL}\n")
                 if logger and logger.error_count > 0:
                     print(
                         f"{Fore.RED}{self.icons.WARN()} {logger.error_count} error(s) occurred. Check log file: {Style.RESET_ALL}{logger.log_file}")

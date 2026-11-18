@@ -17,7 +17,7 @@ from colorama import init as colorama_init
 from colorama import Fore
 from colorama import Style
 
-from tool_executor import Logger, ToolExecutor
+from tool_executor import Logger, ToolExecutor, ExecutionStatus
 
 COMPRESSONATOR_CLI  = globals.ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "compressonator" / "compressonatorcli{}".format(globals.GetOSExtension())
 KTX_CLI             = globals.ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "ktx" / "ktx{}".format(globals.GetOSExtension())
@@ -66,7 +66,7 @@ def PrepareNormalMap(image):
     return img_array
 
 def HandleTextureCompression(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
-                             progress_callback: Callable[[str, str], None] | None = None,
+                             progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
                              error_logger: Logger | None = None):
     if not path.is_file() or ".ico" in path.name.lower():
         return False
@@ -80,7 +80,7 @@ def HandleTextureCompression(path: Path, source_path: Path, destination_path: Pa
     if not args.force_textures and output_path.exists():
         if path.stat().st_mtime < output_path.stat().st_mtime:
             if progress_callback:
-                progress_callback(path.name, "skipped")
+                progress_callback(path.name, ExecutionStatus.SKIPPED)
             return True
 
     texture_is_normal_map = IsNormalMap(path, args.normal_identifiers)
@@ -104,7 +104,7 @@ def HandleTextureCompression(path: Path, source_path: Path, destination_path: Pa
                 return False
 
         if progress_callback:
-            progress_callback(path.name, "compressing")
+            progress_callback(path.name, ExecutionStatus.COMPRESSING)
 
         # Determine channels
         if img.mode == 'L':
@@ -165,7 +165,7 @@ def HandleTextureCompression(path: Path, source_path: Path, destination_path: Pa
                              f"  Stdout: {result.stdout}\n"
                              f"  Stderr: {result.stderr}\n")
             if progress_callback:
-                progress_callback(path.name, "failed")
+                progress_callback(path.name, ExecutionStatus.FAILED)
             return False
 
         # Check if output file was actually created
@@ -173,7 +173,7 @@ def HandleTextureCompression(path: Path, source_path: Path, destination_path: Pa
             if error_logger:
                 error_logger.LogError(f"Output file {output_path.name} was not created for {path.name}\n")
             if progress_callback:
-                progress_callback(path.name, "failed")
+                progress_callback(path.name, ExecutionStatus.FAILED)
             return False
 
         wrote_successfully = True
@@ -190,10 +190,10 @@ def HandleTextureCompression(path: Path, source_path: Path, destination_path: Pa
                                  f"  Return code: {deflate_result.returncode}\n"
                                  f"  Stderr: {deflate_result.stderr}\n")
                 if progress_callback:
-                    progress_callback(path.name, "deflate_failed")
+                    progress_callback(path.name, ExecutionStatus.FAILED)
 
         if progress_callback:
-            progress_callback(path.name, "completed")
+            progress_callback(path.name, ExecutionStatus.COMPLETED)
 
         return True
 
