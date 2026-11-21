@@ -1,3 +1,8 @@
+EXTERNALS_DIR_PRIVATE = "../external/Private/"
+EXTERNALS_DIR_PUBLIC = "../external/Public/"
+
+include "interface"
+
 project "based"
     kind "StaticLib"
     language "C++"
@@ -14,9 +19,6 @@ project "based"
         enablepch "off"
         forceincludes { "pch.h" }
     filter {}
-
-    EXTERNALS_DIR_PRIVATE = "../external/Private/"
-    EXTERNALS_DIR_PUBLIC = "../external/Public/"
 
     files 
     {
@@ -69,17 +71,13 @@ project "based"
 
     includedirs
     {
-        EXTERNALS_DIR_PUBLIC,
         "include/based",
-        "shaders/",
         EXTERNALS_DIR_PRIVATE .. "assimp/include",
-        EXTERNALS_DIR_PRIVATE .. "enchantum/include",
         EXTERNALS_DIR_PRIVATE .. "freetype/include",
         EXTERNALS_DIR_PRIVATE .. "jolt/include",
         EXTERNALS_DIR_PRIVATE .. "ktx-software/include",
         EXTERNALS_DIR_PRIVATE .. "rmlui/include",
         EXTERNALS_DIR_PRIVATE .. "sdl3/include",
-        EXTERNALS_DIR_PRIVATE .. "spdlog/include",
         EXTERNALS_DIR_PRIVATE .. "tlsf/include",
         EXTERNALS_DIR_PRIVATE .. "tracy/public",
         EXTERNALS_DIR_PRIVATE .. "yaml-cpp/include",
@@ -117,25 +115,11 @@ project "based"
 
     filter "configurations:Debug*"
         defines { "JPH_DEBUG_RENDERER" }
-        runtime "Debug"
-        editandcontinue "off"
-        symbols "on"
-        optimize "debug"
-        targetsuffix "_d"
     filter {}
 
     filter "configurations:Development*"
         defines { "JPH_DEBUG_RENDERER" }
-        runtime "Release"
-        editandcontinue "off"
-        optimize "on"
-        symbols "on"
-        targetsuffix "_dev"
     filter {}
 
-    filter "configurations:Release*"
-        fatalwarnings "All"
-        runtime "Release"
-        symbols "off"
-        optimize "on"
-    filter {}
+usage "PUBLIC"
+    uses { "EngineInterface" }

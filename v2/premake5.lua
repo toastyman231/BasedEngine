@@ -1,4 +1,4 @@
-include "helpers"
+include "utils"
 
 workspace "based"
     startproject "BasedEditor"
@@ -17,6 +17,8 @@ workspace "based"
         trigger = "outputhtml",
         description = "When set will output an html file that loads the generated wasm."
     }
+
+    VULKAN_SDK_VER = "1.4.341.1"
 
     configurations
     {
@@ -53,8 +55,6 @@ workspace "based"
     defaultplatform "Win64"
 
     multiprocessorcompile "On"
-
-    local engine_path = 
 
     filter "platforms:Win64"
         system "windows"
@@ -176,6 +176,7 @@ workspace "based"
 
     group "Tools"
         --include "BasedEditor"
+        include "tools/BasedShaderTool"
     group ""
 
     group "Misc"

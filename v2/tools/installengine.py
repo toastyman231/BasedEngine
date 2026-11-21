@@ -1,4 +1,4 @@
-import globals, sys, os, re, configparser
+import globals, sys, os, re, configparser, shutil
 from pathlib import Path
 
 INVALID_VERSION = -1
@@ -9,6 +9,7 @@ _VERSION_DEFINE_RE = re.compile(
     r'#define\s+ENGINE_VERSION_(MAJOR|MINOR|PATCH)\s+(\d+)'
 )
 
+UTILS_TEMPLATE_PATH = Path("utils.lua")
 
 def UpdateEnginePath(version: str, engine_path: str):
     path = GetInstallLocation()
@@ -74,6 +75,11 @@ def GetEngineVersion(header_path: Path):
 
     return "{}.{}.{}".format(components["MAJOR"], components["MINOR"], components["PATCH"])
 
+def PushUtilsScript():
+    utils_path = GetInstallLocation().parent / "utils.lua"
+    if not utils_path.exists() or UTILS_TEMPLATE_PATH.stat().st_mtime > utils_path.stat().st_mtime:
+        shutil.copy2(UTILS_TEMPLATE_PATH, utils_path.parent)
+        print(f"Copied utils script to {utils_path}")
 
 if __name__ == "__main__":
     ret = 0
@@ -81,6 +87,7 @@ if __name__ == "__main__":
     if version != INVALID_VERSION:
         print(f"Got engine version {version}")
         UpdateEnginePath(version, os.getcwd())
+        PushUtilsScript()
     else:
         print(
             "Engine version was invalid! There may have been an issue opening "

@@ -165,8 +165,8 @@ class ToolExecutor:
                 print(
                     f"{Fore.BLUE}{self.icons.CHECK()} Processed: {self.files_processed}/{self.total_files} total files {Style.RESET_ALL}\n"
                     f"{Fore.GREEN}{self.icons.CHECK()} Completed: {self.completed}/{self.files_processed} files processed {Style.RESET_ALL}\n"
-                    f"{Fore.RED}{self.icons.CHECK()} Failed: {self.failed}/{self.files_processed} files processed {Style.RESET_ALL}\n"
-                    f"{Fore.WHITE}{self.icons.CHECK()} Skipped: {self.skipped}/{self.files_processed} files processed {Style.RESET_ALL}\n")
+                    f"{Fore.RED}{self.icons.CHECK()} Failed:    {self.failed}/{self.files_processed} files processed {Style.RESET_ALL}\n"
+                    f"{Fore.WHITE}{self.icons.CHECK()} Skipped:   {self.skipped}/{self.files_processed} files processed {Style.RESET_ALL}\n")
                 if logger and logger.error_count > 0:
                     print(
                         f"{Fore.RED}{self.icons.WARN()} {logger.error_count} error(s) occurred. Check log file: {Style.RESET_ALL}{logger.log_file}")

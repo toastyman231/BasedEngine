@@ -52,10 +52,12 @@ def HandleCopy(source: Path, dest: Path,
             progress_callback(source.name, ExecutionStatus.FAILED)
         return False
 
-def HandleFile(path, source_path, destination_path, args, progress_callback=None, error_logger=None):
+def HandleFile(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
+               progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
+               error_logger: Logger | None = None):
     # Shader source paths might include .h header files, we never need to process those
     # We also might as well skip all kinds of source files
-    if path.name.lower() in [".h", ".hpp", ".c", ".cpp", ".cxx"]:
+    if path.suffix.lower() in [".h", ".hpp", ".c", ".cpp", ".cxx"]:
         return False
 
     # Try texture compression first
@@ -63,8 +65,12 @@ def HandleFile(path, source_path, destination_path, args, progress_callback=None
 
     if not handled:
         handled = basedshadertool.HandleShaderCompile(path, source_path, destination_path, args, progress_callback, error_logger)
+
+    # We don't want to ever copy shader source to the output directory, this prevents falling through to the copy step
+    if not handled and path.suffix.lower() in [".slang", ".slang-module"]:
+        return handled
     
-    # If not a texture, just copy it
+    # If not a texture or shader, just copy it
     if not handled:
         dest = globals.MakeOutputPath(path, source_path, destination_path)
         handled = HandleCopy(path, dest, progress_callback, error_logger)
@@ -99,6 +105,8 @@ def main():
 
     icons = globals.Icons(args.ci)
     logger = Logger(source_path, icons)
+
+    basedshadertool.SetupSlang(args, logger)
 
     destination_path = build_arguments.GetDestinationPath(args)
 

@@ -28,6 +28,19 @@ SHADER_TARGET_EXTENSIONS = {
     "metal": ".metal",
     "cpp": ".cpp"
 }
+DEVICE: spy.Device | None = None
+SESSION: spy.SlangSession | None = None
+SHADER_PLATFORM_DEFINES = {
+    "desktop": {
+        "BASED_USE_BUFFER_DEVICE_ADDRESS": ""
+    },
+    "legacy-desktop": {
+        "BASED_USE_BUFFER_DEVICE_ADDRESS": ""
+    },
+    "android": {
+        "BASED_USE_BUFFER_DEVICE_ADDRESS": ""
+    }
+}
 
 def GetPlatformShaderTarget(args: argparse.Namespace, error_logger: Logger | None = None, override: str = None):
     # Can use the override to do DX12 shaders on desktop
@@ -44,6 +57,52 @@ def GetPlatformShaderTarget(args: argparse.Namespace, error_logger: Logger | Non
             error_logger.LogError(f"Exception while getting shader target for platform {args.target} - Platform does not have a backend defined!")
         return ""
 
+def GetPlatformDeviceType(args: argparse.Namespace, error_logger: Logger | None = None, override: spy.DeviceType = None) -> spy.DeviceType:
+    # Can use the override to do DX12 shaders on desktop
+    if args.target == "desktop" or args.target == "legacy-desktop":
+        return override if override else spy.DeviceType.vulkan
+    elif args.target == "web":
+        return spy.DeviceType.wgpu
+    elif args.target == "ios":
+        return spy.DeviceType.metal
+    elif args.target == "android":
+        return spy.DeviceType.vulkan
+    else:
+        if error_logger:
+            error_logger.LogError(
+                f"Exception while getting shader target for platform {args.target} - Platform does not have a backend defined!")
+        return spy.DeviceType.automatic
+
+def WriteShaderReflection(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
+                        progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
+                        error_logger: Logger | None = None) -> bool:
+    if SESSION is None:
+        if error_logger:
+            error_logger.LogError("ERROR: Slang Session was not initialized!")
+        return False
+
+    wrote_successfully = False
+
+    module = SESSION.load_module(str(path))
+    layout = module.layout
+    entry_points = module.entry_points
+
+    for ep in entry_points:
+        func = layout.find_function_by_name(ep.name)
+        if func is None:
+            continue
+
+        attrs = [
+            func.get_user_attribute_by_index(i)
+            for i in range(func.get_user_attribute_count())
+        ]
+
+        for attr in attrs:
+            print(f"Attribute: {attr}\n")
+            # TODO: Make sure the type given is a real type, then output the data!
+
+    return wrote_successfully
+
 def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
                         progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
                         error_logger: Logger | None = None):
@@ -57,9 +116,9 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
 
     if not args.force_shaders and output_file.exists():
         if path.stat().st_mtime < output_file.stat().st_mtime:
-                if progress_callback:
-                    progress_callback(path.name, ExecutionStatus.SKIPPED)
-                return True
+            if progress_callback:
+                progress_callback(path.name, ExecutionStatus.SKIPPED)
+            return True
 
     try:
         if progress_callback:
@@ -69,11 +128,19 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
 
         shader_target = GetPlatformShaderTarget(args, error_logger)
         cmd = [str(SLANG_CLI)]
+        # TODO: Figure out if the file needs to be output as a slang-module, and cache modules that are up to date
+        # To solve compile twice problem, maybe compile everything to slang-module first, use that for reflection,
+        # then compile slang-module to spv
         cmd.extend([str(path), "-target", str(shader_target), "-o", str(output_file)])
 
         if shader_target == "spirv":
             cmd.extend(["-fvk-use-entrypoint-name"])
-            cmd.extend(["-DBASED_USE_BUFFER_DEVICE_ADDRESS"])
+        if args.target in SHADER_PLATFORM_DEFINES.keys():
+            for define, value in SHADER_PLATFORM_DEFINES[args.target].items():
+                if value != "" and value is not None:
+                    cmd.extend([f"-D{define}={value}"])
+                else:
+                    cmd.extend([f"-D{define}"])
 
         result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
 
@@ -98,9 +165,11 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
         wrote_successfully = True
 
         if progress_callback:
-            progress_callback(path.name, ExecutionStatus.FAILED)
+            progress_callback(path.name, ExecutionStatus.COMPLETED)
 
-        return True
+        wrote_successfully = WriteShaderReflection(path, source_path, destination_path, args, progress_callback, error_logger)
+
+        return wrote_successfully
 
     except Exception as e:
         if error_logger:
@@ -120,6 +189,17 @@ def ValidateCLI():
             f"{Fore.RED}Error:{Style.RESET_ALL} "
             f"Slang CLI not found at:\n  {SLANG_CLI}"
         )
+
+def SetupSlang(args: argparse.Namespace, logger: Logger | None = None):
+    global SESSION, DEVICE
+    if SESSION or DEVICE is not None:
+        if logger:
+            logger.LogError("Error: Trying to initialize SlangPy Device/Session twice!\n")
+        return
+    options = spy.SlangCompilerOptions()
+    options.defines = SHADER_PLATFORM_DEFINES[args.target]
+    DEVICE = spy.Device(GetPlatformDeviceType(args, logger))
+    SESSION = spy.create_slang_session(compiler_options=options)
 
 def main():
     parser = argparse.ArgumentParser(
@@ -144,6 +224,9 @@ def main():
 
     icons = globals.Icons(args.ci)
     logger = Logger(source_path, icons)
+
+    # Initialize Slang
+    SetupSlang(args, logger)
 
     destination_path = build_arguments.GetDestinationPath(args)
 

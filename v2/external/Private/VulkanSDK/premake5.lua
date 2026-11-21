@@ -2,8 +2,6 @@
 -- It will add the includedirs to that project, then define this separate project
 -- for the actual compilation step.
 
-VULKAN_SDK_VER = "1.4.341.1"
-
 project(VULKAN_PRIOR_PROJECT) -- Make sure this is defined inside the project you want to return to after this
     includedirs
     {
