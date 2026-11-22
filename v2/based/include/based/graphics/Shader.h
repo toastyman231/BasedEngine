@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 #include "GraphicsPlatformDefines.h"
+#include "ShaderReflection.h"
 
 namespace based
 {
@@ -21,14 +22,15 @@ namespace based
 
         bool Initialize(std::span<uint8> data)
         {
-            new(&m_PlatformShader) PlatformShader(data);
+            new(&m_PlatformShader) PlatformShader(data, m_Reflection);
             m_bInitialized = m_PlatformShader.IsProperlyInitialized();
             return m_bInitialized;
         }
 
+        PlatformShader m_PlatformShader; // Keep this as the first member
         std::string m_strPath = "UNINITIALIZED SHADER"; // Not a char array because I don't want to cap paths at a specific size
-        PlatformShader m_PlatformShader;
         UUID m_nUUID;
+        ShaderReflection m_Reflection;
         bool m_bInitialized = false;
     };
 }

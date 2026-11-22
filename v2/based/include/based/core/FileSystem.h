@@ -7,6 +7,7 @@
 #include "../Engine.h"
 #include "../algo/Trie.h"
 #include "../memory/MemoryPoolHeader.h"
+#include "vfspp/IFile.h"
 
 namespace based
 {
@@ -16,10 +17,10 @@ namespace based
         BASED_ASSERT(!bDoOnce, "Do not set up path replacements twice!");
         if (bDoOnce) return;
 
-        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+        // TBH I think we actually don't need any of these right now (or maybe even at all)
+        /*AllocatorScope ac(ePoolIdentifier::kPersistentPool);
         
-        TrieNode::Insert(root, "{PLATFORM}", PlatformEngine::GetPlatformFolder());
-        TrieNode::Insert(root, "{SHADER_EXTENSION}", PlatformEngine::GetPlatformShaderExtension());
+        TrieNode::Insert(root, "{PLATFORM}", PlatformEngine::GetPlatformFolder());*/
     }
 
     inline TrieNode g_PathReplacements;
@@ -139,6 +140,33 @@ namespace based
         static BasedFileSystem instance;
         return instance;
     }
+
+    class FileScope final : public NonCopyable
+    {
+    public:
+        FileScope(const std::string& path, vfspp::IFile::FileMode mode = vfspp::IFile::FileMode::Read)
+        {
+            m_pFile = FileSystem().OpenFile(path, mode);
+            BASED_ASSERT_FMT(m_pFile, "Error opening file {}!", path);
+        }
+        ~FileScope()
+        {
+            m_pFile->Close();
+        }
+
+        vfspp::IFilePtr operator ->() noexcept
+        {
+            return Get();
+        }
+
+        vfspp::IFilePtr Get()
+        {
+            return m_pFile;
+        }
+
+    private:
+        vfspp::IFilePtr m_pFile;
+    };
 
     bool InitializeRootFileSystem();
 

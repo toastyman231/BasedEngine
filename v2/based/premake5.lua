@@ -80,7 +80,6 @@ project "based"
         EXTERNALS_DIR_PRIVATE .. "sdl3/include",
         EXTERNALS_DIR_PRIVATE .. "tlsf/include",
         EXTERNALS_DIR_PRIVATE .. "tracy/public",
-        EXTERNALS_DIR_PRIVATE .. "yaml-cpp/include",
     }
 
     defines

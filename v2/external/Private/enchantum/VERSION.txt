@@ -1,1 +1,0 @@
-This project uses enchantum v0.4.0

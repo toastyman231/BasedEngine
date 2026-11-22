@@ -7,6 +7,7 @@
 #include "graphics/Texture.h"
 #include "graphics/GraphicsPlatformDefines.h"
 #include "memory/MemoryPoolHeader.h"
+#include "rfl/msgpack.hpp"
 
 namespace based
 {
@@ -101,9 +102,8 @@ namespace based
             if (bNeedsCleanup) delete pShader;
         };
         
-        vfspp::IFilePtr pFile = FileSystem().OpenFile(pShader->GetPathString(), vfspp::IFile::FileMode::Read);
-        BASED_ASSERT_FMT(pFile, "Error opening file {}!", strPath);
-        if (!pFile)
+        FileScope pFile(pShader->GetPathString());
+        if (!pFile.Get())
         {
             bNeedsCleanup = true;
             return Handle<Shader>::Null();
@@ -111,9 +111,37 @@ namespace based
 
         std::vector<uint8> vBuffer(pFile->Size());
         pFile->Read(vBuffer);
-        pFile->Close();
+        auto result = rfl::msgpack::read<ShaderFile>(vBuffer);
+        BASED_ASSERT_FMT(result.has_value(),
+            "Error parsing shader file header for file {}!\nError: {}", strPath, result.error().what());
+        if (!result.has_value())
+        {
+            bNeedsCleanup = true;
+            return Handle<Shader>::Null();
+        }
 
-        pShader->Initialize(vBuffer);
+        ShaderFile file = result.value();
+        ShaderFileHeader header = file.m_Header;
+        std::string_view as_string(reinterpret_cast<const char*>(header.magic.data()), header.magic.size());
+        BASED_ASSERT_FMT(as_string == "BSHADER!", "Malformed bshdr header magic! Found: {}", as_string);
+        if (as_string != "BSHADER!")
+        {
+            bNeedsCleanup = true;
+            return Handle<Shader>::Null();
+        }
+        BASED_ASSERT_FMT(file.m_Reflection.m_version == kShaderReflectionVersion,
+            "Incorrect shader reflection version! Expected {} but got {}. Try rebuilding shaders.",
+            kShaderReflectionVersion, file.m_Reflection.m_version);
+        if (file.m_Reflection.m_version != kShaderReflectionVersion)
+        {
+            bNeedsCleanup = true;
+            return Handle<Shader>::Null();
+        }
+
+        pShader->m_Reflection = file.m_Reflection;
+
+        std::span<uint8> data(reinterpret_cast<uint8*>(file.m_Bytecode.data()), file.m_Bytecode.size());
+        pShader->Initialize(data);
         
         return GetResourceTableFor<Shader>().InsertResource(pShader);
     }

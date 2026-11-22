@@ -17,19 +17,7 @@ import globals
 
 from tool_executor import Logger, ToolExecutor, ExecutionStatus
 
-SLANG_CLI = globals.ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "slang" / "slangc{}".format(globals.GetOSExtension())
-SHADER_TARGET_EXTENSIONS = {
-    "spirv": ".spv",
-    "dxil": ".dxil",
-    "dxbc": ".dxbc",
-    "hlsl": ".hlsl",
-    "glsl": ".glsl",
-    "wgsl": ".wgsl",
-    "metal": ".metal",
-    "cpp": ".cpp"
-}
-DEVICE: spy.Device | None = None
-SESSION: spy.SlangSession | None = None
+SHADER_TOOL_CLI = globals.ENGINE_DIR / "tools" / "bin" / globals.GetOSDir() / "based" / f"BasedShaderTool{globals.GetOSExtension()}"
 SHADER_PLATFORM_DEFINES = {
     "desktop": {
         "BASED_USE_BUFFER_DEVICE_ADDRESS": ""
@@ -42,66 +30,6 @@ SHADER_PLATFORM_DEFINES = {
     }
 }
 
-def GetPlatformShaderTarget(args: argparse.Namespace, error_logger: Logger | None = None, override: str = None):
-    # Can use the override to do DX12 shaders on desktop
-    if args.target == "desktop" or args.target == "legacy-desktop":
-        return override if override else "spirv"
-    elif args.target == "web":
-        return "wgsl"
-    elif args.target == "ios":
-        return "metal"
-    elif args.target == "android":
-        return "spirv"
-    else:
-        if error_logger:
-            error_logger.LogError(f"Exception while getting shader target for platform {args.target} - Platform does not have a backend defined!")
-        return ""
-
-def GetPlatformDeviceType(args: argparse.Namespace, error_logger: Logger | None = None, override: spy.DeviceType = None) -> spy.DeviceType:
-    # Can use the override to do DX12 shaders on desktop
-    if args.target == "desktop" or args.target == "legacy-desktop":
-        return override if override else spy.DeviceType.vulkan
-    elif args.target == "web":
-        return spy.DeviceType.wgpu
-    elif args.target == "ios":
-        return spy.DeviceType.metal
-    elif args.target == "android":
-        return spy.DeviceType.vulkan
-    else:
-        if error_logger:
-            error_logger.LogError(
-                f"Exception while getting shader target for platform {args.target} - Platform does not have a backend defined!")
-        return spy.DeviceType.automatic
-
-def WriteShaderReflection(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
-                        progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
-                        error_logger: Logger | None = None) -> bool:
-    if SESSION is None:
-        if error_logger:
-            error_logger.LogError("ERROR: Slang Session was not initialized!")
-        return False
-
-    wrote_successfully = False
-
-    module = SESSION.load_module(str(path))
-    layout = module.layout
-    entry_points = module.entry_points
-
-    for ep in entry_points:
-        func = layout.find_function_by_name(ep.name)
-        if func is None:
-            continue
-
-        attrs = [
-            func.get_user_attribute_by_index(i)
-            for i in range(func.get_user_attribute_count())
-        ]
-
-        for attr in attrs:
-            print(f"Attribute: {attr}\n")
-            # TODO: Make sure the type given is a real type, then output the data!
-
-    return wrote_successfully
 
 def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, args: argparse.Namespace,
                         progress_callback: Callable[[str, ExecutionStatus], None] | None = None,
@@ -111,11 +39,23 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
 
     wrote_successfully = False
 
-    output_file = globals.MakeOutputPath(path, source_path, destination_path, SHADER_TARGET_EXTENSIONS[GetPlatformShaderTarget(args, error_logger)])
+    output_file = globals.MakeOutputPath(path, source_path, destination_path, ".bshdr")
     output_dir = output_file.parent
 
-    if not args.force_shaders and output_file.exists():
-        if path.stat().st_mtime < output_file.stat().st_mtime:
+    # Get this file's cache path, if any, so we can check if it was created later
+    cache_file: Path | None = None
+    if (args.shader_args is not None) and ("-cache" or "--cache" in args.shader_args):
+        cache_arg = next((args.shader_args[i + 1] for i, arg in enumerate(args.shader_args[:-1])
+                          if arg in ("-cache", "--cache")), None)
+        if cache_arg:
+            cache_file = Path(cache_arg) / output_file.with_suffix(".slang-module").name
+
+    if not args.force_shaders and (output_file.exists() or cache_file.exists()):
+        if output_file.exists() and path.stat().st_mtime < output_file.stat().st_mtime:
+            if progress_callback:
+                progress_callback(path.name, ExecutionStatus.SKIPPED)
+            return True
+        if cache_file.exists() and path.stat().st_mtime < cache_file.stat().st_mtime:
             if progress_callback:
                 progress_callback(path.name, ExecutionStatus.SKIPPED)
             return True
@@ -126,24 +66,21 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
 
         output_dir.mkdir(parents=True, exist_ok=True)
 
-        shader_target = GetPlatformShaderTarget(args, error_logger)
-        cmd = [str(SLANG_CLI)]
-        # TODO: Figure out if the file needs to be output as a slang-module, and cache modules that are up to date
-        # To solve compile twice problem, maybe compile everything to slang-module first, use that for reflection,
-        # then compile slang-module to spv
-        cmd.extend([str(path), "-target", str(shader_target), "-o", str(output_file)])
-
-        if shader_target == "spirv":
-            cmd.extend(["-fvk-use-entrypoint-name"])
+        cmd = [str(SHADER_TOOL_CLI)]
+        cmd.extend(["-i", str(path), "-c", args.target, "-o", str(output_file)])
         if args.target in SHADER_PLATFORM_DEFINES.keys():
             for define, value in SHADER_PLATFORM_DEFINES[args.target].items():
                 if value != "" and value is not None:
-                    cmd.extend([f"-D{define}={value}"])
+                    cmd.extend(["-define", f"{define}={value}"])
                 else:
-                    cmd.extend([f"-D{define}"])
+                    cmd.extend(["-define", f"{define}"])
+        if args.shader_args is not None:
+            cmd.extend(args.shader_args)
 
         result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
 
+        # Return code 69 indicates that compilation was successful, but we won't find the output file we're looking for
+        # because it was written somewhere else (cached .slang-module)
         if result.returncode != 0:
             if error_logger:
                 error_logger.LogError(f"Failed to compile {path.name}:\n"
@@ -155,9 +92,11 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
                 progress_callback(path.name, ExecutionStatus.FAILED)
             return False
 
-        if not output_file.exists():
+        if not output_file.exists() and (not cache_file or not cache_file.exists()):
             if error_logger:
                 error_logger.LogError(f"Output file {output_file.name} was not created for {path.name}\n")
+                if cache_file:
+                    error_logger.LogError(f"Also no cache file found at {cache_file}\n")
             if progress_callback:
                 progress_callback(path.name, ExecutionStatus.FAILED)
             return False
@@ -166,8 +105,6 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
 
         if progress_callback:
             progress_callback(path.name, ExecutionStatus.COMPLETED)
-
-        wrote_successfully = WriteShaderReflection(path, source_path, destination_path, args, progress_callback, error_logger)
 
         return wrote_successfully
 
@@ -178,28 +115,17 @@ def HandleShaderCompile(path: Path, source_path: Path, destination_path: Path, a
         return wrote_successfully
 
 def AddBuildArguments(parser: argparse.ArgumentParser):
-    parser.add_argument("--shader-args", nargs="+", default=None,
-                        help="Specify args to pass to Slangc, remember to add -- before your args.")
+    parser.add_argument("--shader-args", nargs=argparse.REMAINDER, default=None,
+                        help="Specify args to pass to BasedShaderTool. All remaining args will parsed into this.")
     parser.add_argument("--force-shaders", action="store_true",
                         help="Force build all shaders, even if they're up to date")
 
 def ValidateCLI():
-    if not SLANG_CLI.exists():
+    if not SHADER_TOOL_CLI.exists():
         print(
             f"{Fore.RED}Error:{Style.RESET_ALL} "
-            f"Slang CLI not found at:\n  {SLANG_CLI}"
+            f"Slang CLI not found at:\n  {SHADER_TOOL_CLI}"
         )
-
-def SetupSlang(args: argparse.Namespace, logger: Logger | None = None):
-    global SESSION, DEVICE
-    if SESSION or DEVICE is not None:
-        if logger:
-            logger.LogError("Error: Trying to initialize SlangPy Device/Session twice!\n")
-        return
-    options = spy.SlangCompilerOptions()
-    options.defines = SHADER_PLATFORM_DEFINES[args.target]
-    DEVICE = spy.Device(GetPlatformDeviceType(args, logger))
-    SESSION = spy.create_slang_session(compiler_options=options)
 
 def main():
     parser = argparse.ArgumentParser(
@@ -224,9 +150,6 @@ def main():
 
     icons = globals.Icons(args.ci)
     logger = Logger(source_path, icons)
-
-    # Initialize Slang
-    SetupSlang(args, logger)
 
     destination_path = build_arguments.GetDestinationPath(args)
 

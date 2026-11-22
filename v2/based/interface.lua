@@ -38,6 +38,8 @@ project "EngineInterface"
             "assimp",
             "freetype",
             "ktx-software",
+            "msgpack-c",
+            "reflect-cpp",
             "rmlui",
             "spdlog",
             "tracy",
@@ -122,7 +124,14 @@ project "EngineInterface"
             "shaders",
             EXTERNALS_DIR_PUBLIC,
             EXTERNALS_DIR_PRIVATE .. "spdlog/include",
-            EXTERNALS_DIR_PRIVATE .. "enchantum/include",
+            EXTERNALS_DIR_PRIVATE .. "reflect-cpp/include",
+            EXTERNALS_DIR_PRIVATE .. "msgpack-c/include",
+            EXTERNALS_DIR_PRIVATE .. "yaml-cpp/include",
+        }
+
+        defines
+        {
+            "YAML_CPP_STATIC_DEFINE"
         }
 
         filter "configurations:Debug*"

@@ -3,6 +3,8 @@
 #include "based/core/Handle.h"
 #include "based/graphics/GraphicsPlatformDefines.h"
 #include "based/graphics/RenderManager.h"
+#include "based/graphics/ShaderReflection.h"
+#include "rfl/msgpack.hpp"
 
 namespace based
 {
@@ -28,7 +30,7 @@ namespace based
 
             auto hMesh = Engine::Instance().GetResourceManager().CreateMesh(builder);
             
-            auto hShader = Engine::Instance().GetResourceManager().LoadShader("/Engine/shaders/Test.{SHADER_EXTENSION}");
+            auto hShader = Engine::Instance().GetResourceManager().LoadShader("/Engine/shaders/Test.bshdr");
             
             BASED_INFO("======================= DONE INITIALIZING SANDBOX =======================");
         }

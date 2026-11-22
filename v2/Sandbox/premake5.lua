@@ -45,7 +45,7 @@ project "Sandbox"
 
     postbuildcommands
     {
-        python_cmd .. build_tool .. " -i " .. PROJ_DIR .. " -c %{cfg.buildcfg} -q 0.05 --ci",
+        python_cmd .. build_tool .. " -i " .. PROJ_DIR .. " -c %{cfg.buildcfg} -q 0.05 --ci --shader-args -cache Intermediate/Modules",
     }
 
     filter "system:emscripten"

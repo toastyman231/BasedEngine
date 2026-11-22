@@ -34,13 +34,7 @@ def HandleCopy(source: Path, dest: Path,
     dest.parent.mkdir(parents=True, exist_ok=True)
     
     try:
-        if sys.platform == "win32":
-            # Use robocopy on Windows
-            cmd = ["robocopy", str(source.parent), str(dest.parent), source.name, "/mt"]
-            subprocess.run(cmd, capture_output=True)
-        else:
-            # Use cp on Unix-like systems
-            shutil.copy2(source, dest)
+        shutil.copy2(source, dest)
         
         if progress_callback:
             progress_callback(source.name, ExecutionStatus.COMPLETED)
@@ -105,8 +99,6 @@ def main():
 
     icons = globals.Icons(args.ci)
     logger = Logger(source_path, icons)
-
-    basedshadertool.SetupSlang(args, logger)
 
     destination_path = build_arguments.GetDestinationPath(args)
 

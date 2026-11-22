@@ -5,11 +5,11 @@
 #include "graphics/Helpers.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
-#include <SPIRV-Reflect/spirv_reflect.h>
+#include "graphics/ShaderReflection.h"
 
 namespace based
 {
-    VulkanShader::VulkanShader(std::span<uint8> data)
+    VulkanShader::VulkanShader(std::span<uint8> data, const ShaderReflection& reflection)
     {
         vk::ShaderModuleCreateInfo shaderModuleCI{};
         shaderModuleCI
@@ -19,23 +19,16 @@ namespace based
         auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         check(GE.GetDevice().createShaderModule(&shaderModuleCI, GE.GetAllocationCallbacks(), &m_ShaderModule));
 
-        SpvReflectShaderModule reflectModule;
-        SpvReflectResult result = spvReflectCreateShaderModule(data.size(), data.data(), &reflectModule);
-        BASED_ASSERT_FMT(result == SPV_REFLECT_RESULT_SUCCESS, "Error reflecting SPIR-V: {}", result);
-        if (result != SPV_REFLECT_RESULT_SUCCESS) return;
-
-        uint32 nNumEntryPoints = reflectModule.entry_point_count;
+        size_t nNumEntryPoints = reflection.m_vEntryPoints.size();
         m_ShaderStageCIs.reserve(nNumEntryPoints);
 
-        for (uint32 i = 0; i < nNumEntryPoints; ++i)
+        for (const ShaderEntryPoint& entryPoint : reflection.m_vEntryPoints)
         {
-            const SpvReflectEntryPoint& entryPoint = reflectModule.entry_points[i];
-
             vk::PipelineShaderStageCreateInfo& shaderStageCI = m_ShaderStageCIs.emplace_back();
             shaderStageCI
                 .setModule(m_ShaderModule)
-                .setStage(static_cast<vk::ShaderStageFlagBits>(entryPoint.shader_stage))
-                .setPName(entryPoint.name)
+                .setStage(VulkanShaderStageMap.map(entryPoint.m_nStage))
+                .setPName(entryPoint.m_strName.c_str())
                 .setPSpecializationInfo(nullptr);
         }
     }

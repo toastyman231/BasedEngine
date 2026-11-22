@@ -1,8 +1,8 @@
 ﻿#pragma once
 
-#include "BasedTypeTraits.h"
+#include <rfl.hpp>
 
-#include <enchantum/enchantum_single_header.hpp>
+#include "BasedTypeTraits.h"
 
 namespace based
 {

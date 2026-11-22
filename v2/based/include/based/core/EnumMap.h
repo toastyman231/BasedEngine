@@ -4,71 +4,59 @@
 
 namespace based
 {
-    template <typename From, typename To>
+    template <typename From, typename To, size_t Size = static_cast<size_t>(From::kCount)>
     class EnumMap final
     {
-        static constexpr size_t Size = static_cast<size_t>(From::kCount);
     public:
-
         struct Mapping
         {
             From engine_value;
             To api_value;
         };
 
-        static constexpr bool ValidateCount(const std::array<uint32, Size>& counts)
-        {
-            for (size_t i = 0; i < Size; ++i)
-            {
-                if (counts[i] != 1) return false;
-            }
-            return true;
-        }
-
         template <size_t N>
         consteval EnumMap(const std::array<Mapping, N>& mappings)
+            : m_mappings(mappings)
         {
-            std::array<uint32, Size> hit_counts{};
+            static_assert(N == Size, "EnumMap mapping count does not match Size!");
 
             for (size_t i = 0; i < N; ++i)
             {
-                size_t index = static_cast<size_t>(mappings[i].engine_value);
-
-                if (index < Size)
+                for (size_t j = i + 1; j < N; ++j)
                 {
-                    m_table[index] = mappings[i].api_value;
-                    ++hit_counts[index];
+                    if (mappings[i].engine_value == mappings[j].engine_value)
+                    {
+                        detail::InvalidCompileTimeOperation();
+                    }
                 }
-            }
-
-            if (!ValidateCount(hit_counts))
-            {
-                detail::InvalidCompileTimeOperation();
             }
         }
 
         constexpr To map(From value) const
         {
-            return m_table[static_cast<size_t>(value)];
+            for (const auto& mapping : m_mappings)
+            {
+                if (mapping.engine_value == value)
+                    return mapping.api_value;
+            }
+
+            BASED_ASSERT_FMT(false, "Could not find a value for {}!", value);
+            return To{};
         }
 
         constexpr From map(To value) const
         {
-            auto it = std::ranges::find_if(m_table,
-            [value](const To& to)
+            for (const auto& mapping : m_mappings)
             {
-                return to == value;
-            });
-            if (it != m_table.end())
-            {
-                return static_cast<From>(std::distance(m_table.begin(), it));
+                if (mapping.api_value == value)
+                    return mapping.engine_value;
             }
 
             BASED_ASSERT_FMT(false, "Could not find a value for {}!", value);
             return static_cast<From>(0);
         }
-        
+
     private:
-        std::array<To, Size> m_table{};
+        std::array<Mapping, Size> m_mappings{};
     };
 }

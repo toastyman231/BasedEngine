@@ -778,7 +778,7 @@ namespace based
         // Setup swapchain
         vk::Extent2D swapchainExtent(surfaceCaps.currentExtent);
         if (surfaceCaps.currentExtent.width == 0xFFFFFFFF) {
-            // Wayland just returns 0xFFFFFFFF so we have to set this up manually in that case
+            // Some platforms (e.g. Wayland) just return 0xFFFFFFFF so we have to set this up manually in that case
             swapchainExtent = vk::Extent2D(
                 static_cast<uint32_t>(pWindow->GetSize().x),
                 static_cast<uint32_t>(pWindow->GetSize().y)

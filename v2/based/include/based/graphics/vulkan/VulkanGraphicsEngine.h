@@ -52,6 +52,8 @@ namespace based
         void SetupComputeQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps);
         void SetupTransferQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps);
 
+        vk::PipelineLayout& GetPipelineLayout();
+
         std::vector<vk::Image> m_vSwapchainImages;
         std::vector<vk::ImageView> m_vSwapchainImageViews;
 

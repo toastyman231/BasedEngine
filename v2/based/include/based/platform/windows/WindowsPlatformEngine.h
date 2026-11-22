@@ -12,7 +12,6 @@ namespace based
         static uint64 GetEngineTicks();
         static const std::string& GetPlatformName();
         static const std::string& GetPlatformFolder();
-        static const std::string& GetPlatformShaderExtension();
 #ifdef BASED_USE_VULKAN
         static std::vector<const char*> GetVulkanInstanceExtensions();
         static bool CanPresentToWindow(vk::PhysicalDevice device, uint32 nQueueFamily);

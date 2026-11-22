@@ -1,5 +1,7 @@
 #include "ShaderCommon.h"
 
+import SlangCommon;
+
 struct VSInput
 {
     float3 vPos;
@@ -12,9 +14,25 @@ struct VSOutput
     float4 vPos : SV_Position;
     float3 vNormal;
     float2 vUV;
-}
+};
+
+struct ANestedData
+{
+    float MyFloat;
+    float3 MyVec;
+};
+
+struct SomeData
+{
+    int MyInt;
+    ANestedData MyData;
+    ANestedData* MyPointer;
+};
+
+Texture2D g_Textures[];
 
 [shader("vertex")]
+[UniformData("SomeData")]
 VSOutput VertexMain(VSInput input)
 {
     VSOutput output;

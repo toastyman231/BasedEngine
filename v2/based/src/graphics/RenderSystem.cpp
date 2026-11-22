@@ -14,6 +14,7 @@ namespace based
         TextureBuilder builder{};
         builder.SetName("SceneDepth");
         builder.SetFormat(GE.GetDepthFormat());
+        // TODO: Use render resolution from settings, and make sure it updates when the user changes it
         IVec2 v2WindowSize = Engine::Instance().GetWindow()->GetSize();
         builder.SetSize(v2WindowSize.x, v2WindowSize.y);
         builder.SetFlags(eTextureFlags::kRenderTarget | eTextureFlags::kDepthStencil);
