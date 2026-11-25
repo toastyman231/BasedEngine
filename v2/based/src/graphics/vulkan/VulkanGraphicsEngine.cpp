@@ -1,7 +1,9 @@
 ﻿#include "pch.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
+#include "graphics/vulkan/VulkanEnumMappings.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
+#include "graphics/vulkan/VulkanShader.h"
 #include "graphics/vulkan/VulkanSystemTexture.h"
 #include "memory/PlatformMemUtils.h"
 
@@ -957,5 +959,221 @@ namespace based
         }
 
         BASED_ASSERT(m_nTransferQueueFamilyIndex != kInvalidQueueFamilyIndex, "Could not find a valid transfer queue!");
+    }
+
+    const vk::PipelineLayout& VulkanGraphicsEngine::GetPipelineLayout(PipelineLayoutDescriptor& desc)
+    {
+        if (const auto it = m_pipelineLayoutCache.find(desc); it != m_pipelineLayoutCache.end())
+        {
+            return it->second;
+        }
+
+        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+
+        vk::ShaderStageFlags stageFlags;
+
+        for (const auto& mapping : VulkanShaderStageMap)
+        {
+            if (HasBit(desc.m_nShaderStage, mapping.key))
+            {
+                stageFlags |= mapping.value;
+            }
+        }
+
+        vk::PushConstantRange pushConstantRange{};
+        pushConstantRange
+            .setStageFlags(stageFlags)
+            .setSize(static_cast<uint32>(desc.m_stPushConstantsSize));
+
+        vk::PipelineLayoutCreateInfo pipelineLayoutCI{};
+        pipelineLayoutCI
+            .setPushConstantRangeCount(1)
+            .setPPushConstantRanges(&pushConstantRange);
+        // TODO: Descriptor set support
+
+        vk::PipelineLayout pipelineLayout;
+
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
+        check(GE.GetDevice().createPipelineLayout(&pipelineLayoutCI, GE.GetAllocationCallbacks(), &pipelineLayout));
+
+        auto [it, inserted] = m_pipelineLayoutCache.emplace(desc, pipelineLayout);
+        return it->second;
+    }
+
+    const vk::Pipeline& VulkanGraphicsEngine::GetPipeline(PipelineDescriptor& desc)
+    {
+        if (const auto it = m_cachedPipelines.find(desc); it != m_cachedPipelines.end())
+        {
+            return it->second;
+        }
+
+        AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+
+        const VertexInputLayout& inputLayout = desc.m_InputLayout.get();
+
+        // TODO: Build PipelineLayoutDescriptor from Material
+        const vk::PipelineLayout& pipelineLayout = GetPipelineLayout();
+
+        const bool bIsComputePipeline = false; // TODO: Calculate this from Material
+        if (bIsComputePipeline)
+        {
+            // TODO: Remove this and get these from the Material
+            vk::PipelineShaderStageCreateInfo computeStageCI{};
+            
+            vk::ComputePipelineCreateInfo computePipelineCI{};
+            computePipelineCI
+                .setStage(computeStageCI)
+                .setLayout(pipelineLayout);
+
+            auto computeResult = GetDevice().createComputePipeline(m_PipelineCache, computePipelineCI, GetAllocationCallbacks());
+            BASED_ASSERT(computeResult.has_value() && computeResult.result == vk::Result::eSuccess, "Could not create a compute pipeline!");
+
+            if (computeResult.has_value())
+            {
+                m_cachedPipelines[desc] = computeResult.value;
+            }
+
+            return m_cachedPipelines[desc];
+        }
+
+        std::vector<vk::VertexInputBindingDescription> vVertexBindings;
+        std::vector<vk::VertexInputAttributeDescription> vVertexAttribs;
+        vVertexBindings.resize(inputLayout.m_vVertexStreams.size());
+        vVertexAttribs.resize(inputLayout.m_vVertexAttributes.size());
+
+        for (size_t i = 0; i < inputLayout.m_vVertexStreams.size(); ++i)
+        {
+            auto& vertexBinding = vVertexBindings[i];
+            auto& source = inputLayout.m_vVertexStreams[i];
+
+            vertexBinding
+                .setBinding(source.m_nBinding)
+                .setStride(source.m_stStride)
+                .setInputRate(VulkanInputRateMap.map(source.m_nInputRate));
+        }
+
+        for (size_t i = 0; i < inputLayout.m_vVertexAttributes.size(); ++i)
+        {
+            auto& vertexAttrib = vVertexAttribs[i];
+            auto& source = inputLayout.m_vVertexAttributes[i];
+
+            vertexAttrib
+                .setLocation(source.m_nLocation)
+                .setBinding(source.m_nBinding)
+                .setFormat(VulkanVertexFormatMap.map(source.m_nFormat))
+                .setOffset(static_cast<uint32>(source.m_stOffset));
+        }
+
+        vk::PipelineVertexInputStateCreateInfo vertexInputStateCI{};
+        vertexInputStateCI
+            .setVertexBindingDescriptionCount(static_cast<uint32>(inputLayout.m_vVertexStreams.size()))
+            .setPVertexBindingDescriptions(vVertexBindings.data())
+            .setVertexAttributeDescriptionCount(static_cast<uint32>(inputLayout.m_vVertexAttributes.size()))
+            .setPVertexAttributeDescriptions(vVertexAttribs.data());
+
+        // You can dynamically change primitive types within the class of whatever type you pass, but
+        // switching to a different class will create a new pipeline. I.e. if you pass triangle list, you
+        // can dynamically switch to triangle fan or strip, but not to points.
+        vk::PipelineInputAssemblyStateCreateInfo inputAssemblyStateCI{};
+        inputAssemblyStateCI
+            .setTopology(VulkanPrimitiveTypeMap.map(desc.m_nPrimitiveType));
+
+        std::vector<vk::PipelineShaderStageCreateInfo> vShaderStages;
+        // TODO: Extract from material
+
+        vk::PipelineViewportStateCreateInfo viewportStateCI{};
+        viewportStateCI
+            .setViewportCount(1)
+            .setScissorCount(1);
+        // No need for multi-viewport for now
+
+        // TODO: Remember to initialize sane values for these at the start of each render system
+        constexpr std::array vDynamicStates{
+            vk::DynamicState::eViewport, vk::DynamicState::eScissor, vk::DynamicState::eStencilReference,
+            vk::DynamicState::ePrimitiveTopology, vk::DynamicState::eDepthTestEnable, vk::DynamicState::eCullMode,
+            vk::DynamicState::eDepthWriteEnable, vk::DynamicState::eDepthCompareOp, vk::DynamicState::eStencilTestEnable,
+            vk::DynamicState::eStencilOp, vk::DynamicState::eDepthBiasEnable, vk::DynamicState::eDepthBias,
+            vk::DynamicState::eFrontFace
+        };
+        vk::PipelineDynamicStateCreateInfo dynamicStateCI{};
+        dynamicStateCI
+            .setDynamicStateCount(vDynamicStates.size())
+            .setPDynamicStates(vDynamicStates.data());
+
+        vk::PipelineDepthStencilStateCreateInfo depthStencilStateCI{};
+        depthStencilStateCI
+            .front.setCompareMask(0xFF)
+                  .setWriteMask(0xFF);
+        depthStencilStateCI
+            .back.setCompareMask(0xFF)
+                 .setWriteMask(0xFF);
+
+        std::vector<vk::Format> vColorFormats;
+        vColorFormats.resize(desc.m_vColorAttachmentFormats.size());
+
+        for (size_t i = 0; i < desc.m_vColorAttachmentFormats.size(); ++i)
+        {
+            vColorFormats[i] = VulkanTextureFormatMap.map(desc.m_vColorAttachmentFormats[i]);
+        }
+        
+        vk::PipelineRenderingCreateInfo renderingCI{};
+        renderingCI
+            .setColorAttachmentCount(static_cast<uint32>(desc.m_vColorAttachmentFormats.size()))
+            .setPColorAttachmentFormats(vColorFormats.empty() ? nullptr : vColorFormats.data())
+            .setDepthAttachmentFormat(VulkanTextureFormatMap.map(desc.m_nDepthAttachmentFormat))
+            .setStencilAttachmentFormat(VulkanTextureFormatMap.map(desc.m_nStencilAttachmentFormat));
+
+        std::vector<vk::PipelineColorBlendAttachmentState> vBlendAttachments;
+        vBlendAttachments.resize(desc.m_vBlendModes.size());
+
+        BASED_ASSERT_FMT(vBlendAttachments.size() == vColorFormats.size(),
+            "# of Blend Attachments does not match # of Color Formats! This will cause a validation error!"
+            "\nBlend Attachments - {}, Color Formats - {}", vBlendAttachments.size(), vColorFormats.size());
+
+        for (size_t i = 0; i < desc.m_vBlendModes.size(); ++i)
+        {
+            vBlendAttachments[i] = GetBlendAttachment(desc.m_vBlendModes[i]);
+        }
+
+        vk::PipelineColorBlendStateCreateInfo colorBlendStateCI{};
+        colorBlendStateCI
+            .setAttachmentCount(static_cast<uint32>(desc.m_vBlendModes.size()))
+            .setPAttachments(desc.m_vBlendModes.empty() ? nullptr : vBlendAttachments.data());
+
+        vk::PipelineRasterizationStateCreateInfo rasterizationStateCI{};
+        rasterizationStateCI
+            .setLineWidth(desc.m_fLineWidth)
+            .setPolygonMode(VulkanPolygonModeMap.map(desc.m_nPolygonMode));
+
+        vk::PipelineMultisampleStateCreateInfo multisampleState{};
+        multisampleState
+            .setRasterizationSamples(VulkanAntiAliasModeMap.map(desc.m_nAntiAliasingMode));
+        
+        vk::GraphicsPipelineCreateInfo pipelineCI{};
+        pipelineCI
+            .setPNext(&renderingCI)
+            .setStageCount(static_cast<uint32>(vShaderStages.size()))
+            .setPStages(vShaderStages.data())
+            .setPVertexInputState(&vertexInputStateCI)
+            .setPInputAssemblyState(&inputAssemblyStateCI)
+            .setPViewportState(&viewportStateCI)
+            .setPRasterizationState(&rasterizationStateCI)
+            .setPMultisampleState(&multisampleState)
+            .setPDepthStencilState(&depthStencilStateCI)
+            .setPColorBlendState(&colorBlendStateCI)
+            .setPDynamicState(&dynamicStateCI)
+            .setLayout(pipelineLayout);
+        
+        auto result = GetDevice().createGraphicsPipeline(m_PipelineCache, pipelineCI, GetAllocationCallbacks());
+        BASED_ASSERT(result.has_value() && result.result == vk::Result::eSuccess, "Could not create graphics pipeline!");
+
+        if (result.has_value())
+        {
+            auto [it, inserted] = m_cachedPipelines.emplace(desc, result.value);
+            return it->second;
+        }
+
+        BASED_ASSERT(false, "This should be impossible to reach.");
+        return m_cachedPipelines[desc];
     }
 }

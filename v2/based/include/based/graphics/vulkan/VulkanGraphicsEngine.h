@@ -4,8 +4,10 @@
 #include <vulkan/vulkan.hpp>
 #include <vma/vk_mem_alloc.h>
 
+#include "../../core/EnumMap.h"
 #include "../GraphicsEngine.h"
 #include "../RenderManager.h"
+#include "../Pipeline.h"
 
 namespace based {
     enum class eQueueType : uint8;
@@ -52,7 +54,11 @@ namespace based
         void SetupComputeQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps);
         void SetupTransferQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps);
 
-        vk::PipelineLayout& GetPipelineLayout();
+        const vk::PipelineLayout& GetPipelineLayout(PipelineLayoutDescriptor& desc);
+        const vk::Pipeline& GetPipeline(PipelineDescriptor& desc);
+
+        std::unordered_map<PipelineLayoutDescriptor, vk::PipelineLayout> m_pipelineLayoutCache;
+        std::unordered_map<PipelineDescriptor, vk::Pipeline> m_cachedPipelines;
 
         std::vector<vk::Image> m_vSwapchainImages;
         std::vector<vk::ImageView> m_vSwapchainImageViews;
@@ -70,6 +76,7 @@ namespace based
         vk::Queue m_TransferQueue = nullptr;
         vk::SurfaceKHR m_Surface = nullptr;
         vk::SwapchainKHR m_Swapchain = nullptr;
+        vk::PipelineCache m_PipelineCache = nullptr;
 
 #ifdef BASED_CONFIG_DEBUG
         vk::DebugUtilsMessengerEXT m_Messenger = nullptr;

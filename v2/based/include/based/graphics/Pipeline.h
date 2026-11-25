@@ -2,6 +2,8 @@
 
 namespace based
 {
+    class Material;
+
     enum class eShaderStage : uint32
     {
         kNone = 0,
@@ -33,4 +35,229 @@ namespace based
         eShaderStage m_nShaderStage;
         
     };
+
+    // TODO: A lot of these enums and structs should probably move out of here. Figure out where they go.
+    // Probably in the GraphicsState class or whatver I end up calling it
+
+    enum class eVertexInputRate : uint8
+    {
+        kVertex,
+        kInstance
+    };
+
+    struct VertexBinding final
+    {
+        size_t m_stStride;
+        uint32 m_nBinding;
+        eVertexInputRate m_nInputRate;
+    };
+
+    enum class eVertexFormat : uint8
+    {
+        kNone,
+        
+        // 8-bit
+        kR8_UNORM,
+        kR8_SNORM,
+        kR8_UINT,
+        kR8_SINT,
+
+        kR8G8_UNORM,
+        kR8G8_SNORM,
+        kR8G8_UINT,
+        kR8G8_SINT,
+
+        kR8G8B8A8_UNORM,
+        kR8G8B8A8_SNORM,
+        kR8G8B8A8_UINT,
+        kR8G8B8A8_SINT,
+
+        // 16-bit
+        kR16_UNORM,
+        kR16_SNORM,
+        kR16_UINT,
+        kR16_SINT,
+        kR16_SFLOAT,
+
+        kR16G16_UNORM,
+        kR16G16_SNORM,
+        kR16G16_UINT,
+        kR16G16_SINT,
+        kR16G16_SFLOAT,
+
+        kR16G16B16A16_UNORM,
+        kR16G16B16A16_SNORM,
+        kR16G16B16A16_UINT,
+        kR16G16B16A16_SINT,
+        kR16G16B16A16_SFLOAT,
+
+        // 32-bit
+        kR32_UINT,
+        kR32_SINT,
+        kR32_SFLOAT,
+
+        kR32G32_UINT,
+        kR32G32_SINT,
+        kR32G32_SFLOAT,
+
+        kR32G32B32_UINT,
+        kR32G32B32_SINT,
+        kR32G32B32_SFLOAT,
+
+        kR32G32B32A32_UINT,
+        kR32G32B32A32_SINT,
+        kR32G32B32A32_SFLOAT,
+
+        // Packed
+        kA2B10G10R10_UNORM_PACK32,
+        kA2B10G10R10_SNORM_PACK32,
+        kA2B10G10R10_UINT_PACK32,
+    };
+
+    enum class eVertexSemantic : uint8
+    {
+        kPosition,
+        kNormal,
+        kTangent,
+        kBitangent,
+
+        kTexCoord,
+        kColor,
+
+        kBlendIndices,
+        kBlendWeight,
+
+        // Optional specialized attributes
+        kPointSize,
+        kCustom,
+    };
+
+    struct VertexAttributeDescription final
+    {
+        size_t m_stOffset;
+        uint32 m_nLocation;
+        uint32 m_nBinding;
+        eVertexFormat m_nFormat;
+        // Not needed for Vulkan, but other APIs might, so we might as well track it now
+        eVertexSemantic m_nSemantic;
+        uint8 m_nSemanticIndex;
+    };
+
+    struct VertexInputLayout final
+    {
+        std::vector<VertexBinding> m_vVertexStreams;
+        std::vector<VertexAttributeDescription> m_vVertexAttributes;
+    };
+
+    enum class ePrimitiveType : uint8
+    {
+        kPointList,
+        kLineList,
+        kLineStrip,
+        kTriangleList,
+        kTriangleStrip,
+        kTriangleFan
+        // No adjacency or patch lists for now, I kinda doubt I'm gonna use them
+    };
+
+    constexpr ePrimitiveType NormalizeTopologyClass(ePrimitiveType type) noexcept
+    {
+        switch (type)
+        {
+        case ePrimitiveType::kPointList:
+            return ePrimitiveType::kPointList;
+
+        case ePrimitiveType::kLineList:
+        case ePrimitiveType::kLineStrip:
+        /*case ePrimitiveType::kLineListWithAdjacency:
+        case ePrimitiveType::kLineStripWithAdjacency:*/
+            return ePrimitiveType::kLineList;
+
+        case ePrimitiveType::kTriangleList:
+        case ePrimitiveType::kTriangleStrip:
+        case ePrimitiveType::kTriangleFan:
+        /*case ePrimitiveType::kTriangleListWithAdjacency:
+        case ePrimitiveType::kTriangleStripWithAdjacency:*/
+            return ePrimitiveType::kTriangleList;
+
+        /*case ePrimitiveType::kPatchList:
+            return ePrimitiveType::kPatchList;*/
+
+        default:
+            return type;
+        }
+    }
+
+    enum class eCompareOperation : uint8
+    {
+        kNever,
+        kLess,
+        kEqual,
+        kLessEqual,
+        kGreater,
+        kNotEqual,
+        kGreaterEqual,
+        kAlways
+    };
+
+    enum class eBlendMode : uint8
+    {
+        kOpaque, // No blending
+        kAlphaBlend, // RGB: SrcA + 1-SrcA, A: 1 + 1-SrcA
+        kPremultipliedAlpha, // RGBA: 1 + 1-SrcA
+        kAdditive, // RGB: 1 + 1-SrcA, A: 0 + 1
+        kAdditivePremultiplied, // RGBA: 1 + 1
+        kMultiply, // RGB: DstRGB + 0, A: DstA + 0
+        kModulate, // RGB: DstRGB + SrcRGB, A: DstA + SrcA
+        kScreen, // RGB: 1 + 1-SrcRGB, A: 1 + 1-SrcA
+        kSubtractive // RGB: SrcA (reverse sub) 1, A: 0 + 1
+    };
+
+    enum class eCullMode : uint8
+    {
+        kNone,
+        kFront,
+        kBack,
+        kAll
+    };
+
+    enum class ePolygonMode : uint8
+    {
+        kFill,
+        kLine,
+        kPoint
+    };
+
+    // TODO: Write a custom hash to make sure primitive types in the same class hash together
+    struct PipelineDescriptor final
+    {
+        std::vector<eTextureFormat> m_vColorAttachmentFormats;
+        std::vector<eBlendMode> m_vBlendModes;
+        std::reference_wrapper<const VertexInputLayout> m_InputLayout;
+        std::reference_wrapper<const Material> m_Material;
+        float m_fLineWidth;
+        ePrimitiveType m_nPrimitiveType;
+        eTextureFormat m_nDepthAttachmentFormat;
+        eTextureFormat m_nStencilAttachmentFormat;
+        ePolygonMode m_nPolygonMode;
+        eAntiAliasingMode m_nAntiAliasingMode;
+
+        bool operator==(const PipelineDescriptor& other) const noexcept
+        {
+            return &m_InputLayout.get() == &other.m_InputLayout.get()
+                && &m_Material.get() == &other.m_Material.get()
+                && NormalizeTopologyClass(m_nPrimitiveType) == NormalizeTopologyClass(other.m_nPrimitiveType)
+                && m_nDepthAttachmentFormat == other.m_nDepthAttachmentFormat
+                && m_nStencilAttachmentFormat == other.m_nStencilAttachmentFormat
+                && m_nPolygonMode == other.m_nPolygonMode
+                && m_nAntiAliasingMode == other.m_nAntiAliasingMode
+                && m_fLineWidth == other.m_fLineWidth
+                && m_vColorAttachmentFormats == other.m_vColorAttachmentFormats
+                && m_vBlendModes == other.m_vBlendModes;
+        }
+    };
+
+    // Instantiations will be generated by BasedHeaderTool from marked up structs
+    template <typename T>
+    const VertexInputLayout& GetVertexInputLayout();
 }

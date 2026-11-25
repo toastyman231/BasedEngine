@@ -63,6 +63,35 @@ namespace based
     {
         return new Sandbox();
     }
+
+    template<>
+    const VertexInputLayout& GetVertexInputLayout<Vertex>()
+    {
+        static VertexInputLayout layout;
+        if (layout.m_vVertexStreams.empty())
+        {
+            // TODO: We need to allow multiple input layouts for the same vertex type, depending on what
+            // vertex buffers are currently bound. So this hardcoding needs to go.
+            auto& stream = layout.m_vVertexStreams.emplace_back();
+            stream.m_nBinding = 0;
+            stream.m_stStride = sizeof(Vertex);
+            stream.m_nInputRate = eVertexInputRate::kVertex;
+
+            layout.m_vVertexAttributes = {
+                VertexAttributeDescription{.m_stOffset = 0, .m_nLocation = 0, .m_nBinding = 0,
+                    .m_nFormat = eVertexFormat::kR32G32B32_SFLOAT, .m_nSemantic = eVertexSemantic::kPosition,
+                    .m_nSemanticIndex = 0},
+                VertexAttributeDescription{.m_stOffset = offsetof(Vertex, normal), .m_nLocation = 1, .m_nBinding = 0,
+                    .m_nFormat = eVertexFormat::kR32G32B32_SFLOAT, .m_nSemantic = eVertexSemantic::kNormal,
+                    .m_nSemanticIndex = 0},
+                VertexAttributeDescription{.m_stOffset = offsetof(Vertex, uv), .m_nLocation = 2, .m_nBinding = 0,
+                    .m_nFormat = eVertexFormat::kR32G32_SFLOAT, .m_nSemantic = eVertexSemantic::kTexCoord,
+                    .m_nSemanticIndex = 0},
+            };
+        }
+
+        return layout;
+    }
     
     // Don't actually need all that much memory for testing right now.
     const EngineMemoryPoolDescriptorList& GetMemoryPoolDescriptors()

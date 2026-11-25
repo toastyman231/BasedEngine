@@ -6,6 +6,7 @@
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
 #include "graphics/ShaderReflection.h"
+#include "graphics/vulkan/VulkanEnumMappings.h"
 
 namespace based
 {

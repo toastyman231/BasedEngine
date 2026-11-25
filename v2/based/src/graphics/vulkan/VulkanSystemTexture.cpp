@@ -10,6 +10,7 @@
 
 #include "core/stdx.h"
 #include "graphics/Helpers.h"
+#include "graphics/vulkan/VulkanEnumMappings.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
 namespace based
