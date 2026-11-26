@@ -15,6 +15,8 @@ namespace based
         friend class Shader;
     public:
 
+        const vk::ShaderModule& GetShaderModule() const { return m_ShaderModule; }
+
         bool IsProperlyInitialized() const override
         {
             return m_ShaderModule;

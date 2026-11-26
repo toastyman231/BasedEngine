@@ -1,6 +1,8 @@
 ﻿#include "pch.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
+#include "graphics/Shader.h"
+#include "graphics/ShaderReflection.h"
 #include "graphics/vulkan/VulkanEnumMappings.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
 #include "graphics/vulkan/VulkanShader.h"
@@ -515,11 +517,11 @@ namespace based
             // The reason is so that I don't have to maintain two lists of formats
             using EnumType = std::underlying_type_t<eTextureFormat>;
             for (size_t i = std::numeric_limits<EnumType>::min();
-                i < to_underlying(eTextureFormat::kCount); ++i)
+                i < enchantum::count<eTextureFormat>; ++i)
             {
                 vk::FormatProperties2 formatProperties{};
                 eTextureFormat nEngineFormat = static_cast<eTextureFormat>(i);
-                if (nEngineFormat == eTextureFormat::kNone || nEngineFormat == eTextureFormat::kCount)
+                if (nEngineFormat == eTextureFormat::kNone)
                     continue;
                 
                 vk::Format nFormat = VulkanTextureFormatMap.map(nEngineFormat);
@@ -974,9 +976,9 @@ namespace based
 
         for (const auto& mapping : VulkanShaderStageMap)
         {
-            if (HasBit(desc.m_nShaderStage, mapping.key))
+            if (HasBit(desc.m_nShaderStage, mapping.engine_value))
             {
-                stageFlags |= mapping.value;
+                stageFlags |= mapping.api_value;
             }
         }
 
@@ -1011,11 +1013,16 @@ namespace based
 
         const VertexInputLayout& inputLayout = desc.m_InputLayout.get();
 
-        // TODO: Build PipelineLayoutDescriptor from Material
-        const vk::PipelineLayout& pipelineLayout = GetPipelineLayout();
+        PipelineLayoutDescriptor layoutDescriptor;
+        for (const auto& stage : desc.m_vShaderStages)
+        {
+            layoutDescriptor.m_nShaderStage |= stage.m_nShaderStage;
+        }
+        layoutDescriptor.m_stPushConstantsSize = 128;
+        
+        const vk::PipelineLayout& pipelineLayout = GetPipelineLayout(layoutDescriptor);
 
-        const bool bIsComputePipeline = false; // TODO: Calculate this from Material
-        if (bIsComputePipeline)
+        if (layoutDescriptor.m_nShaderStage == eShaderStage::kCompute)
         {
             // TODO: Remove this and get these from the Material
             vk::PipelineShaderStageCreateInfo computeStageCI{};
@@ -1079,7 +1086,20 @@ namespace based
             .setTopology(VulkanPrimitiveTypeMap.map(desc.m_nPrimitiveType));
 
         std::vector<vk::PipelineShaderStageCreateInfo> vShaderStages;
-        // TODO: Extract from material
+        vShaderStages.resize(desc.m_vShaderStages.size());
+        for (size_t i = 0; i < desc.m_vShaderStages.size(); ++i)
+        {
+            auto& shaderStage = vShaderStages[i];
+            auto& source = desc.m_vShaderStages[i];
+
+            BASED_ASSERT_FMT(!HasMultipleBits(source.m_nShaderStage),
+                "Multiple shader stage bits set for single stage! Value was {}", source.m_nShaderStage);
+
+            shaderStage
+                .setStage(VulkanShaderStageMap.map(source.m_nShaderStage))
+                .setModule(source.m_Shader.get().GetPlatformShader().GetShaderModule())
+                .setPName(source.m_strName.data());
+        }
 
         vk::PipelineViewportStateCreateInfo viewportStateCI{};
         viewportStateCI

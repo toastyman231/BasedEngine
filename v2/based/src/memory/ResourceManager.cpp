@@ -32,9 +32,6 @@ namespace based
             break;
         case eTextureType::k3D:
             break;
-        case eTextureType::kCount:
-            BASED_ASSERT(false, "You shouldn't be passing kCount in as a value!");
-            break;
         }
 
         // Ensure layers are correct as well
@@ -53,9 +50,6 @@ namespace based
             break;
         case eTextureType::kCube:
             builder.m_nLayers = 6;
-            break;
-        case eTextureType::kCount:
-            BASED_ASSERT(false, "You shouldn't be passing kCount in as a value!");
             break;
         }
 

@@ -4,7 +4,7 @@
 
 namespace based
 {
-    template <typename From, typename To, size_t Size = static_cast<size_t>(From::kCount)>
+    template <typename From, typename To, size_t Size = enchantum::count<From>>
     class EnumMap final
     {
     public:
@@ -55,6 +55,52 @@ namespace based
             BASED_ASSERT_FMT(false, "Could not find a value for {}!", value);
             return static_cast<From>(0);
         }
+
+        auto begin() noexcept { return m_mappings.begin(); }
+        auto begin() const noexcept { return m_mappings.begin(); }
+        auto cbegin() noexcept { return m_mappings.cbegin(); }
+        auto cbegin() const noexcept { return m_mappings.cbegin(); }
+
+        auto end() noexcept { return m_mappings.end(); }
+        auto end() const noexcept { return m_mappings.end(); }
+        auto cend() noexcept { return m_mappings.cend(); }
+        auto cend() const noexcept { return m_mappings.cend(); }
+
+        struct Iterator
+        {
+            using iterator_category = std::forward_iterator_tag;
+            using difference_type = std::ptrdiff_t;
+            using value_type = Mapping;
+            using pointer = Mapping*;
+            using reference = Mapping&;
+
+            Iterator(pointer ptr = nullptr) : m_ptr(ptr) {}
+
+            reference operator*() const { return *m_ptr; }
+            pointer operator->() const { return m_ptr; }
+
+            Iterator& operator++()
+            {
+                ++m_ptr;
+                return *this;
+            }
+            Iterator operator++(int)
+            {
+                Iterator temp = *this;
+                ++(*this);
+                return temp;
+            }
+
+            friend bool operator==(const Iterator& a, const Iterator& b) { 
+                return a.m_ptr == b.m_ptr; 
+            }
+            friend bool operator!=(const Iterator& a, const Iterator& b) { 
+                return a.m_ptr != b.m_ptr; 
+            }
+
+        private:
+            pointer m_ptr;
+        };
 
     private:
         std::array<Mapping, Size> m_mappings{};

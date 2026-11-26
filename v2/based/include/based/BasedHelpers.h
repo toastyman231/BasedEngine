@@ -34,4 +34,16 @@ namespace based
     {
         return static_cast<std::underlying_type_t<Enum>>(e);
     }
+
+    template <EnumType Enum>
+    constexpr bool HasMultipleBits(Enum value)
+    {
+        return std::popcount(to_underlying<Enum>(value)) > 1;
+    }
+}
+
+template <typename T>
+void HashCombine(std::size_t& seed, const T& val) noexcept
+{
+    seed ^= std::hash<T>{}(val) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
 }

@@ -15,6 +15,11 @@ namespace based
         const std::string& GetPathString() const { return m_strPath; }
         std::string_view GetPath() const { return m_strPath; }
 
+        const PlatformShader& GetPlatformShader() const { return m_PlatformShader; }
+        const ShaderReflection& GetShaderReflection() const { return m_Reflection; }
+
+        bool operator==(const Shader& other) const noexcept { return m_nUUID == other.m_nUUID; }
+
     private:
         Shader() = delete;
         Shader(std::string_view strPath) : m_strPath(strPath) {}

@@ -242,98 +242,68 @@ namespace based
     using BlendModeMap = std::array<vk::PipelineColorBlendAttachmentState, enchantum::count<eBlendMode>>;
     constexpr BlendModeMap kBlendAttachments = {{
         // kOpaque: No blending
-        {
-            .blendEnable = vk::False,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::False,
+            vk::BlendFactor::eZero, vk::BlendFactor::eZero, vk::BlendOp::eAdd,
+            vk::BlendFactor::eZero, vk::BlendFactor::eZero, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kAlphaBlend: RGB: SrcA + 1-SrcA, A: 1 + 1-SrcA
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
-            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eSrcAlpha, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kPremultipliedAlpha: RGBA: 1 + 1-SrcA
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eOne,
-            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kAdditive: RGB: 1 + 1-SrcA, A: 0 + 1
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eOne,
-            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eZero,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            vk::BlendFactor::eZero, vk::BlendFactor::eOne, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kAdditivePremultiplied: RGBA: 1 + 1
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eOne,
-            .dstColorBlendFactor = vk::BlendFactor::eOne,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOne, vk::BlendOp::eAdd,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOne, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kMultiply: RGB: DstRGB + 0, A: DstA + 0
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eDstColor,
-            .dstColorBlendFactor = vk::BlendFactor::eZero,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eDstAlpha,
-            .dstAlphaBlendFactor = vk::BlendFactor::eZero,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eDstColor, vk::BlendFactor::eZero, vk::BlendOp::eAdd,
+            vk::BlendFactor::eDstAlpha, vk::BlendFactor::eZero, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kModulate: RGB: DstRGB + SrcRGB, A: DstA + SrcA
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eDstColor,
-            .dstColorBlendFactor = vk::BlendFactor::eSrcColor,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eDstAlpha,
-            .dstAlphaBlendFactor = vk::BlendFactor::eSrcAlpha,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eDstColor, vk::BlendFactor::eSrcColor, vk::BlendOp::eAdd,
+            vk::BlendFactor::eDstAlpha, vk::BlendFactor::eSrcAlpha, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kScreen: RGB: 1 + 1-SrcRGB, A: 1 + 1-SrcA
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eOne,
-            .dstColorBlendFactor = vk::BlendFactor::eOneMinusSrcColor,
-            .colorBlendOp = vk::BlendOp::eAdd,
-            .srcAlphaBlendFactor = vk::BlendFactor::eOne,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusSrcAlpha,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        },
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcColor, vk::BlendOp::eAdd,
+            vk::BlendFactor::eOne, vk::BlendFactor::eOneMinusSrcAlpha, vk::BlendOp::eAdd,
+            kColorWriteAll
+        ),
         // kSubtractive: RGB: SrcA (reverse sub) 1, A: 0 + 1
-        {
-            .blendEnable = vk::True,
-            .srcColorBlendFactor = vk::BlendFactor::eSrcAlpha,
-            .dstColorBlendFactor = vk::BlendFactor::eOne,
-            .colorBlendOp = vk::BlendOp::eReverseSubtract,
-            .srcAlphaBlendFactor = vk::BlendFactor::eZero,
-            .dstAlphaBlendFactor = vk::BlendFactor::eOne,
-            .alphaBlendOp = vk::BlendOp::eAdd,
-            .colorWriteMask = kColorWriteAll
-        }
+        vk::PipelineColorBlendAttachmentState(
+            vk::True,
+            vk::BlendFactor::eSrcAlpha, vk::BlendFactor::eOne, vk::BlendOp::eReverseSubtract,
+            vk::BlendFactor::eZero, vk::BlendFactor::eOne, vk::BlendOp::eAdd,
+            kColorWriteAll
+        )
     }};
 
     constexpr vk::PipelineColorBlendAttachmentState GetBlendAttachment(eBlendMode mode) noexcept

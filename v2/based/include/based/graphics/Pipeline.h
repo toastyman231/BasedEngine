@@ -1,9 +1,18 @@
 ﻿#pragma once
 
+#include "TextureEnums.h"
+
+namespace based {
+    class Shader;
+}
+
+namespace based {
+    enum class eAntiAliasingMode : uint8;
+    struct ShaderEntryPoint;
+}
+
 namespace based
 {
-    class Material;
-
     enum class eShaderStage : uint32
     {
         kNone = 0,
@@ -33,7 +42,9 @@ namespace based
     {
         size_t m_stPushConstantsSize;
         eShaderStage m_nShaderStage;
-        
+
+        // Sufficient for using as a hash key as long as the type remains simple
+        auto operator<=>(const PipelineLayoutDescriptor&) const noexcept = default;
     };
 
     // TODO: A lot of these enums and structs should probably move out of here. Figure out where they go.
@@ -228,13 +239,26 @@ namespace based
         kPoint
     };
 
-    // TODO: Write a custom hash to make sure primitive types in the same class hash together
+    struct ShaderStageInfo final
+    {
+        std::string_view m_strName;
+        eShaderStage m_nShaderStage;
+        std::reference_wrapper<const Shader> m_Shader;
+
+        bool operator==(const ShaderStageInfo& other) const noexcept
+        {
+            return m_strName == other.m_strName
+                && m_nShaderStage == other.m_nShaderStage
+                && &m_Shader.get() == &other.m_Shader.get();
+        }
+    };
+    
     struct PipelineDescriptor final
     {
         std::vector<eTextureFormat> m_vColorAttachmentFormats;
         std::vector<eBlendMode> m_vBlendModes;
+        std::vector<ShaderStageInfo> m_vShaderStages;
         std::reference_wrapper<const VertexInputLayout> m_InputLayout;
-        std::reference_wrapper<const Material> m_Material;
         float m_fLineWidth;
         ePrimitiveType m_nPrimitiveType;
         eTextureFormat m_nDepthAttachmentFormat;
@@ -245,7 +269,7 @@ namespace based
         bool operator==(const PipelineDescriptor& other) const noexcept
         {
             return &m_InputLayout.get() == &other.m_InputLayout.get()
-                && &m_Material.get() == &other.m_Material.get()
+                && m_vShaderStages == other.m_vShaderStages
                 && NormalizeTopologyClass(m_nPrimitiveType) == NormalizeTopologyClass(other.m_nPrimitiveType)
                 && m_nDepthAttachmentFormat == other.m_nDepthAttachmentFormat
                 && m_nStencilAttachmentFormat == other.m_nStencilAttachmentFormat
@@ -261,3 +285,74 @@ namespace based
     template <typename T>
     const VertexInputLayout& GetVertexInputLayout();
 }
+
+template <>
+struct std::hash<based::PipelineLayoutDescriptor>
+{
+    std::size_t operator()(const based::PipelineLayoutDescriptor& desc) const noexcept
+    {
+        std::size_t seed = 0;
+        HashCombine(seed, desc.m_stPushConstantsSize);
+        HashCombine(seed, desc.m_nShaderStage);
+        return seed;
+    }
+};
+
+template <>
+struct std::hash<based::ShaderStageInfo>
+{
+    std::size_t operator()(const based::ShaderStageInfo& info) const noexcept
+    {
+        std::size_t seed = 0;
+
+        HashCombine(seed, info.m_strName);
+        HashCombine(seed, info.m_nShaderStage);
+        HashCombine(seed, &info.m_Shader.get());
+
+        return seed;
+    }
+};
+
+template <>
+struct std::hash<based::PipelineDescriptor>
+{
+    std::size_t operator()(const based::PipelineDescriptor& desc) const noexcept
+    {
+        std::size_t seed = 0;
+
+        // Hash asset addresses (must match operator== semantics)
+        HashCombine(seed, &desc.m_InputLayout.get());
+
+        // Hash normalized topology class and scalar enums
+        HashCombine(seed, NormalizeTopologyClass(desc.m_nPrimitiveType));
+        HashCombine(seed, desc.m_nDepthAttachmentFormat);
+        HashCombine(seed, desc.m_nStencilAttachmentFormat);
+        HashCombine(seed, desc.m_nPolygonMode);
+        HashCombine(seed, desc.m_nAntiAliasingMode);
+
+        // Normalize -0.0f to +0.0f so equal floats always produce identical hashes
+        const float normalizedLineWidth = (desc.m_fLineWidth == 0.0f) ? 0.0f : desc.m_fLineWidth;
+        HashCombine(seed, normalizedLineWidth);
+
+        // Hash attachment format, blend mode, and shader stage vectors
+        HashCombine(seed, desc.m_vColorAttachmentFormats.size());
+        for (const auto format : desc.m_vColorAttachmentFormats)
+        {
+            HashCombine(seed, format);
+        }
+
+        HashCombine(seed, desc.m_vBlendModes.size());
+        for (const auto mode : desc.m_vBlendModes)
+        {
+            HashCombine(seed, mode);
+        }
+
+        HashCombine(seed, desc.m_vShaderStages.size());
+        for (const auto& stage : desc.m_vShaderStages)
+        {
+            HashCombine(seed, stage);
+        }
+
+        return seed;
+    }
+};

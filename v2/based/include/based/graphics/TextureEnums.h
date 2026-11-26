@@ -7,8 +7,7 @@ namespace based
     enum class eTextureFilter : uint8
     {
         kNearest,
-        kLinear,
-        kCount
+        kLinear
     };
 
     enum class eTextureWrapMode : uint8
@@ -16,8 +15,7 @@ namespace based
         kRepeat,
         kMirroredRepeat,
         kClampEdge,
-        kClampBorder,
-        kCount
+        kClampBorder
     };
 
     enum class eTextureType : uint8
@@ -28,8 +26,7 @@ namespace based
         k1D, // This doesn't match Vulkan because it isn't first, but I wanted 2D to be the default
         k1DArray,
         k2DArray,
-        kCubeArray,
-        kCount
+        kCubeArray
     };
 
     // A selection from vk::Format, no need to support literally hundreds (for now)
@@ -66,9 +63,7 @@ namespace based
 
         // Others
         kRGB32_SFLOAT,
-        kRG32_SFLOAT,
-
-        kCount
+        kRG32_SFLOAT
     };
     
     enum class eTextureFlags : uint32
