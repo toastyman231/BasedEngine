@@ -7,71 +7,72 @@ namespace based
     {
         friend class Engine;
     public:
-        static float GetTime()
+        static constexpr float kMaxDeltaTime = 0.25f;
+        
+        static double GetTime()
         {
-            return mTime;
+            return m_dTime;
         }
 
-        static float GetUnscaledTime()
+        static double GetUnscaledTime()
         {
-            return mUnscaledTime;
+            return m_dUnscaledTime;
         }
 
         static float DeltaTime()
         {
-            return mDeltaTime;
+            return m_fDeltaTime;
         }
 
         static float UnscaledDeltaTime()
         {
-            return mUnscaledDeltaTime;
+            return m_fUnscaledDeltaTime;
         }
 
         static float TimeScale()
         {
-            return mTimeScale;
+            return m_fTimeScale;
         }
 
         static void SetTimeScale(float timeScale)
         {
             if (timeScale < 0.f) return;
-            mTimeScale = timeScale;
+            m_fTimeScale = timeScale;
         }
         
     private:
         Time() = default;
         ~Time() = default;
             
-        inline static float mLastFrameTime = 0.f;
-        inline static float mUnscaledLastFrameTime = 0.f;
-        inline static float mTime = 0.f;
-        inline static float mDeltaTime = 0.f;
-        inline static float mUnscaledDeltaTime = 0.f;
-        inline static float mTimeScale = 1.f;
-        inline static float mUnscaledTime = 0.f;
-        inline static uint64_t mTicks = 0;
+        inline static double m_dLastFrameTime = 0.0;
+        inline static double m_dUnscaledLastFrameTime = 0.0;
+        inline static double m_dUnscaledTime = 0.0;
+        inline static double m_dTime = 0.0;
+        inline static float  m_fDeltaTime = 0.0;
+        inline static float  m_fUnscaledDeltaTime = 0.0;
+        inline static float  m_fTimeScale = 1.0;
+        inline static uint64 m_nTicks = 0;
 
         static void SetDelta(float delta)
         {
-            mLastFrameTime = mTime;
-            mDeltaTime = delta;
+            m_dLastFrameTime = m_dTime;
+            m_fDeltaTime = delta;
         }
 
         static void SetUnscaledDelta(float dt)
         {
-            mUnscaledLastFrameTime = mUnscaledTime;
-            mUnscaledDeltaTime = dt;
+            m_dUnscaledLastFrameTime = m_dUnscaledTime;
+            m_fUnscaledDeltaTime = dt;
         }
 
         static void UpdateUnscaledTime()
         {
-            mUnscaledTime = PlatformEngine::GetEngineTicks() / 1000.f;
+            m_dUnscaledTime = static_cast<double>(PlatformEngine::GetEngineTicks()) / 1000.0;
         }
 
         static void UpdateTime()
         {
-            if (mTimeScale <= 0.f) return;
-            mTime += mUnscaledDeltaTime * mTimeScale;
+            m_dTime += m_fUnscaledDeltaTime * m_fTimeScale;
         }
     };
 }

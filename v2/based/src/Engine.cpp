@@ -62,13 +62,14 @@ namespace based
     void Engine::Run_Internal()
     {
         Time::UpdateUnscaledTime();
-        const float unscaledTimeDelta = Time::GetUnscaledTime() - Time::mUnscaledLastFrameTime;
-        Time::SetUnscaledDelta(unscaledTimeDelta);
+        const float fUnscaledTimeDelta = std::min(
+            static_cast<float>(Time::GetUnscaledTime() - Time::m_dUnscaledLastFrameTime), Time::kMaxDeltaTime);
+        Time::SetUnscaledDelta(fUnscaledTimeDelta);
         Time::UpdateTime();
-        const float timeDelta = Time::GetTime() - Time::mLastFrameTime;
-        Time::SetDelta(timeDelta);
+        const float fTimeDelta = fUnscaledTimeDelta * Time::TimeScale();
+        Time::SetDelta(fTimeDelta);
 
-        Update(timeDelta);
+        Update(fTimeDelta);
         Render();
     }
 
