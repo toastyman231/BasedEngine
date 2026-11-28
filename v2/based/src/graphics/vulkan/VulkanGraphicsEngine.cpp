@@ -851,9 +851,7 @@ namespace based
     {
         for (uint i = 0; i < vQueueFamilyProps.size(); ++i)
         {
-            const bool bHasGraphics = (vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{};
-            
-            if (bHasGraphics)
+            if ((vQueueFamilyProps[i].queueFlags & vk::QueueFlagBits::eGraphics) != vk::QueueFlags{})
             {
                 m_nGraphicsQueueFamilyIndex = i;
                 break;
@@ -963,11 +961,16 @@ namespace based
         BASED_ASSERT(m_nTransferQueueFamilyIndex != kInvalidQueueFamilyIndex, "Could not find a valid transfer queue!");
     }
 
+    static std::shared_mutex s_LayoutMutex;
     const vk::PipelineLayout& VulkanGraphicsEngine::GetPipelineLayout(PipelineLayoutDescriptor& desc)
     {
-        if (const auto it = m_pipelineLayoutCache.find(desc); it != m_pipelineLayoutCache.end())
         {
-            return it->second;
+            std::shared_lock lock(s_LayoutMutex);
+            
+            if (const auto it = m_pipelineLayoutCache.find(desc); it != m_pipelineLayoutCache.end())
+            {
+                return it->second;
+            }
         }
 
         AllocatorScope ac(ePoolIdentifier::kPersistentPool);
@@ -998,18 +1001,29 @@ namespace based
         auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         check(GE.GetDevice().createPipelineLayout(&pipelineLayoutCI, GE.GetAllocationCallbacks(), &pipelineLayout));
 
-        auto [it, inserted] = m_pipelineLayoutCache.emplace(desc, pipelineLayout);
-        return it->second;
+        {
+            std::unique_lock lock(s_LayoutMutex);
+            
+            auto [it, inserted] = m_pipelineLayoutCache.emplace(desc, pipelineLayout);
+            return it->second;
+        }
     }
 
+    static std::shared_mutex s_PipelineMutex;
     const vk::Pipeline& VulkanGraphicsEngine::GetPipeline(PipelineDescriptor& desc)
     {
-        if (const auto it = m_cachedPipelines.find(desc); it != m_cachedPipelines.end())
         {
-            return it->second;
+            std::shared_lock lock(s_PipelineMutex);
+            
+            if (const auto it = m_cachedPipelines.find(desc); it != m_cachedPipelines.end())
+            {
+                return it->second;
+            }
         }
 
         AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+
+        BASED_ASSERT(!desc.m_vShaderStages.empty(), "No shader stages given, must pass at least one!");
 
         const VertexInputLayout& inputLayout = desc.m_InputLayout.get();
 
@@ -1024,8 +1038,11 @@ namespace based
 
         if (layoutDescriptor.m_nShaderStage == eShaderStage::kCompute)
         {
-            // TODO: Remove this and get these from the Material
             vk::PipelineShaderStageCreateInfo computeStageCI{};
+            computeStageCI
+                .setStage(VulkanShaderStageMap.map(eShaderStage::kCompute))
+                .setModule(desc.m_vShaderStages[0].m_Shader.get().GetPlatformShader().GetShaderModule())
+                .setPName(desc.m_vShaderStages[0].m_strName.data());
             
             vk::ComputePipelineCreateInfo computePipelineCI{};
             computePipelineCI
@@ -1035,12 +1052,16 @@ namespace based
             auto computeResult = GetDevice().createComputePipeline(m_PipelineCache, computePipelineCI, GetAllocationCallbacks());
             BASED_ASSERT(computeResult.has_value() && computeResult.result == vk::Result::eSuccess, "Could not create a compute pipeline!");
 
-            if (computeResult.has_value())
             {
-                m_cachedPipelines[desc] = computeResult.value;
-            }
+                std::unique_lock lock(s_PipelineMutex);
+                
+                if (computeResult.has_value())
+                {
+                    m_cachedPipelines[desc] = computeResult.value;
+                }
 
-            return m_cachedPipelines[desc];
+                return m_cachedPipelines[desc];
+            }
         }
 
         std::vector<vk::VertexInputBindingDescription> vVertexBindings;
@@ -1184,13 +1205,17 @@ namespace based
             .setPDynamicState(&dynamicStateCI)
             .setLayout(pipelineLayout);
         
-        auto result = GetDevice().createGraphicsPipeline(m_PipelineCache, pipelineCI, GetAllocationCallbacks());
-        BASED_ASSERT(result.has_value() && result.result == vk::Result::eSuccess, "Could not create graphics pipeline!");
-
-        if (result.has_value())
         {
-            auto [it, inserted] = m_cachedPipelines.emplace(desc, result.value);
-            return it->second;
+            std::unique_lock lock(s_PipelineMutex);
+            
+            auto result = GetDevice().createGraphicsPipeline(m_PipelineCache, pipelineCI, GetAllocationCallbacks());
+            BASED_ASSERT(result.has_value() && result.result == vk::Result::eSuccess, "Could not create graphics pipeline!");
+
+            if (result.has_value())
+            {
+                auto [it, inserted] = m_cachedPipelines.emplace(desc, result.value);
+                return it->second;
+            }
         }
 
         BASED_ASSERT(false, "This should be impossible to reach.");
