@@ -3,8 +3,6 @@
 #include <vulkan/vulkan.hpp>
 
 #include "../IPlatformShader.h"
-#include "../../core/EnumMap.h"
-#include "../Pipeline.h"
 
 namespace based
 {

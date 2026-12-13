@@ -1,13 +1,12 @@
 ﻿#pragma once
-#include "RenderTarget.h"
 #include "core/EngineSystem.h"
+#include "GraphicsPlatformImpl.h"
 
 namespace based
 {
     class IGraphicsSystem
     {
     public:
-        static constexpr size_t kMaxAttachments = 9; // 8 Color + 1 Depth/Stencil (fine for now, might have to raise this for MSAA)
 
         virtual ~IGraphicsSystem() = default;
         
@@ -23,15 +22,9 @@ namespace based
     private:
         UUID m_UUID;
     };
-
-    template <size_t N>
-    concept ValidAttachmentCount = N <= IGraphicsSystem::kMaxAttachments;
     
     class IRenderSystem : public IEngineSystem, public IGraphicsSystem
     {
-        template <size_t N> 
-        requires ValidAttachmentCount<N>
-        friend class IRenderSystemConfig;
     public:
         virtual void Initialize();
 
@@ -39,33 +32,20 @@ namespace based
 
         void BeginRender() override;
         void Render() override = 0;
-        void EndRender() override = 0;
+        void EndRender() override;
 
-    private:
+        virtual void SetupAttachments() = 0;
+
+    protected:
         IRenderSystem() : IEngineSystem() {}
         ~IRenderSystem() override = default;
 
-        // Fill in the m_Attachments array, so that the base BeginRender implementation
-        // can be used for most simple render systems
-        virtual void SetupAttachments() = 0;
-    };
-
-    // IRenderSystem is split into two classes like this for portability reasons. Having the API class be
-    // templated won't always instantiate the same way on all compilers, and it makes it hard to hide
-    // implementations in the source file. So we template the Config class below and derive from that.
-    // Since the API classes constructor is private, we can't directly instantiate from it (which is what we want).
-
-    // Default number of attachments is 2 (1 color, 1 depth/stencil)
-    template <size_t kNumAttachments = 2> requires ValidAttachmentCount<kNumAttachments>
-    class IRenderSystemConfig : public IRenderSystem
-    {
-    protected:
-        std::array<RenderTarget, kNumAttachments> m_Attachments;
+        RenderTarget m_RenderTarget;
     };
 
     // A compute system is mostly the same as a render system,
     // it just doesn't have the overhead of tracking a bunch of render targets
-    // and doesn't need to do any pipeline setup
+    // and has different pipeline setup (you can still dispatch compute shaders in a render system tho)
     class IComputeSystem : public IEngineSystem, public IGraphicsSystem
     {
     public:
@@ -81,20 +61,19 @@ namespace based
         ~IComputeSystem() override = default;
     };
 
-    class MainSceneRenderSystem final : public IRenderSystemConfig<>
+    class MainSceneRenderSystem final : public IRenderSystem
     {
         friend class RenderManager;
     public:
         static std::unique_ptr<MainSceneRenderSystem> CreateSystem();
         
         ~MainSceneRenderSystem() override = default;
+
+        void SetupAttachments() override;
         
         void Render() override;
-        void EndRender() override;
 
     private:
         MainSceneRenderSystem() = default;
-        
-        void SetupAttachments() override;
     };
 }

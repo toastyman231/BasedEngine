@@ -5,7 +5,8 @@
 #include "core/FileSystem.h"
 #include "core/Handle.h"
 #include "graphics/Texture.h"
-#include "graphics/GraphicsPlatformDefines.h"
+#include "graphics/GraphicsPlatformImpl.h"
+#include "graphics/Shader.h"
 #include "memory/MemoryPoolHeader.h"
 #include "rfl/msgpack.hpp"
 
@@ -59,8 +60,8 @@ namespace based
         pTex->m_nLayers = builder.m_nLayers;
         pTex->m_nNumMips = builder.m_nNumMips;
         pTex->m_nFlags = builder.m_nFlags;
-        pTex->m_eTextureType = builder.m_eTextureType;
-        pTex->m_eFormat = builder.m_eFormat;
+        pTex->m_nTextureType = builder.m_eTextureType;
+        pTex->m_nFormat = builder.m_eFormat;
 
         // So the system texture can look up an existing allocation (for aliases, etc.)
         builder.m_nUUID = pTex->m_nResourceID;

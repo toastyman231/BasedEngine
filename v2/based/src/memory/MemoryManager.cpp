@@ -10,36 +10,9 @@ namespace based
     static BootstrapAllocator* g_pBootstrapAllocator = nullptr;
     static std::recursive_mutex allocMutex;
 
-    void* MemoryManager::MemAlign(MemoryPoolHeader& header, size_t size, size_t alignment) noexcept
+    void* MemoryManager::MemAlign(const MemoryPoolHeader* pHeader, size_t size, size_t alignment) noexcept
     {
-        std::scoped_lock lock(allocMutex);
-        
-        if (header.m_pPoolAllocator)
-        {
-            void* ptr = header.m_pPoolAllocator->Allocate(size, alignment);
-#if BASED_CONFIG_DEBUG
-            if (ptr)
-            {
-                header.m_pPoolAllocator->TrackUsageForPool(&header, ptr);
-            } else
-            {
-                MemoryPoolHeader::PrintPoolsLayout();
-                MemoryPoolHeader::PrintPoolInfo();
-                BASED_ASSERT_FMT(false, "Couldn't allocate {} from pool {}!", MemSize{size},
-                    to_underlying(header.GetPoolID()));
-            }
-#endif
-            return ptr;
-        }
-
-        BASED_FATAL("Trying to allocate when there is no valid allocator for pool {}! This could cause an OS allocation!",
-            header.m_nPoolID);
-        return nullptr;
-    }
-
-    void* MemoryManager::MemAlign(size_t size, size_t alignment) noexcept
-    {
-        if (BootstrapAllocator::ShouldUseBootstrap())
+        if (!pHeader && BootstrapAllocator::ShouldUseBootstrap())
         {
             std::scoped_lock lock(allocMutex);
             
@@ -60,12 +33,46 @@ namespace based
             return ptr;
         }
 
+        BASED_ASSERT(pHeader, "Cannot allocate from a null pool!");
+        if (!pHeader) return nullptr;
+
+        std::scoped_lock lock(allocMutex);
+        
+        if (pHeader->m_pPoolAllocator)
+        {
+            void* ptr = pHeader->m_pPoolAllocator->Allocate(size, alignment);
+#if BASED_CONFIG_DEBUG
+            if (ptr)
+            {
+                pHeader->m_pPoolAllocator->TrackUsageForPool(const_cast<MemoryPoolHeader*>(pHeader), ptr);
+            } else
+            {
+                MemoryPoolHeader::PrintPoolsLayout();
+                MemoryPoolHeader::PrintPoolInfo();
+                BASED_ASSERT_FMT(false, "Couldn't allocate {} from pool {}!", MemSize{size},
+                    to_underlying(pHeader->GetPoolID()));
+            }
+#endif
+            return ptr;
+        }
+
+        BASED_FATAL("Trying to allocate when there is no valid allocator for pool {}! This could cause an OS allocation!",
+            pHeader->m_nPoolID);
+        return nullptr;
+    }
+
+    void* MemoryManager::MemAlign(size_t size, size_t alignment) noexcept
+    {
+        if (BootstrapAllocator::ShouldUseBootstrap())
+        {
+            return MemAlign(nullptr, size, alignment);
+        }
         // This does mean background threads can thrash the persistent pool, so we should keep an eye on this
         if (!g_pCurrentMemoryPool) g_pCurrentMemoryPool = MemoryPoolHeader::GetPoolByID(ePoolIdentifier::kPersistentPool);
 
         if (g_pCurrentMemoryPool)
         {
-            return MemAlign(*g_pCurrentMemoryPool, size, alignment);
+            return MemAlign(g_pCurrentMemoryPool, size, alignment);
         }
 
         BASED_FATAL("Trying to allocate when there is no valid pool! This could cause an OS allocation!");

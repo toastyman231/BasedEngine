@@ -78,7 +78,8 @@ namespace based
     {
         Flag_Context *fc = static_cast<Flag_Context*>(c);
 
-        for (size_t i = 0; i < fc->flags_count; ++i) {
+        for (size_t i = 0; i < fc->flags_count; ++i)
+        {
             Flag *f = &fc->flags[i];
             if (strcmp(f->name, name) == 0) {
                 return flag__get_ref(f);
@@ -165,16 +166,19 @@ namespace based
     
     void Engine::Render()
     {
-        for (const auto& pPass : m_pRenderManager->m_vGraphicsSystems)
-        {
-            if (!pPass) continue;
-            
-            pPass->BeginRender();
-            pPass->Render();
-            pPass->EndRender();
-        }
-        
+        m_pRenderManager->BeginRender();
+
+        m_pRenderManager->Render();
         if (m_pApp) m_pApp->Render();
+
+        m_pRenderManager->EndRender();
+
+        Present();
+    }
+
+    void Engine::Present()
+    {
+        
     }
 
     void Engine::Shutdown()

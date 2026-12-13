@@ -43,9 +43,9 @@ namespace based
         vk::DeviceAddress m_DeviceAddress = 0;
 
         VulkanGpuBuffer* m_pStagingBuffer = nullptr; // CPU visible storage for the mapped data when staging is needed
-
-        eQueueType m_nCurrentQueueType = eQueueType::kNone;
+        
         vk::PipelineStageFlags2 m_nCurrentStage = vk::PipelineStageFlagBits2::eNone;
         vk::AccessFlags2 m_nCurrentAccess = vk::AccessFlagBits2::eNone;
+        eQueueType m_nCurrentQueueType = eQueueType::kNone;
     };
 }

@@ -100,13 +100,17 @@ namespace based
         uint32           GetWidth()       const { return m_nWidth; }
         uint32           GetHeight()      const { return m_nHeight; }
         Vec2             GetSize()        const { return {m_nWidth, m_nHeight}; }
-        eTextureType     GetTextureType() const { return m_eTextureType; }
+        eTextureFlags    GetFlags()       const { return m_nFlags; }
+        eTextureFormat   GetFormat()      const { return m_nFormat; }
+        eTextureType     GetTextureType() const { return m_nTextureType; }
 
         bool IsRenderTarget() const { return HasBit(m_nFlags, eTextureFlags::kRenderTarget); }
         bool IsDepth() const { return HasBit(m_nFlags, eTextureFlags::kDepthOnly); }
         bool IsStencil() const { return HasBit(m_nFlags, eTextureFlags::kStencilOnly); }
         bool IsDepthStencil() const { return HasBit(m_nFlags, eTextureFlags::kDepthStencil); }
         bool IsTiled()        const { return HasBit(m_nFlags, eTextureFlags::kTiled); }
+
+        SystemTexture* GetSystemTexture() const { return m_pSystemTexture; }
 
     private:
         Texture() = default;
@@ -117,7 +121,7 @@ namespace based
         SystemTexture* m_pSystemTexture; 
         uint32 m_nWidth, m_nHeight, m_nDepth, m_nLayers, m_nNumMips;
         eTextureFlags m_nFlags;
-        eTextureFormat m_eFormat;
-        eTextureType m_eTextureType;
+        eTextureFormat m_nFormat;
+        eTextureType m_nTextureType;
     };
 }

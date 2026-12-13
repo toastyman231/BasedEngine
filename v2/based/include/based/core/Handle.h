@@ -1,16 +1,15 @@
 ﻿#pragma once
 
+#include "../core/ResourceTypes.h"
 #include "../BasedTypeTraits.h"
-#include "../Engine.h"
-#include "../memory/ResourceManager.h"
 
 namespace based
 {
-    template <typename ResourceType> requires Resource<ResourceType>
+    template <Resource ResourceType>
     class Handle final
     {
         friend class ResourceManager;
-        template <typename T> requires Resource<T>
+        template <typename T> requires ResourceContract<T>
         friend class ResourceTable;
     public:
         // Constructors
@@ -85,42 +84,10 @@ namespace based
             return IsValid();
         }
 
-        bool IsValid() const noexcept
-        {
-            bool bNotNull = *this != Null();
-            bool bValidIndex = m_nIndex != kInvalidIndex;
-            bool bOccupied = false;
-            bool bValidGeneration = false;
-            bool bValidPointer = false;
-
-            if (bNotNull && bValidIndex)
-            {
-                ResourceSlot<ResourceType>& slot = Engine::Instance().GetResourceManager()
-                                                                     .GetResourceTableFor<ResourceType>()
-                                                                     .m_vResourceSlots[m_nIndex];
-                bOccupied = slot.m_bOccupied;
-                bValidGeneration = slot.m_nGeneration == m_nGeneration;
-                bValidPointer = slot.m_pResource;
-            }
-            
-            return bNotNull && bValidIndex && bOccupied && bValidGeneration && bValidPointer;
-        }
-
-        ResourceType* Get()
-        {
-            if (!IsValid()) return nullptr;
-            return Engine::Instance().GetResourceManager()
-                        .GetResourceTableFor<ResourceType>()
-                        .m_vResourceSlots[m_nIndex].m_pResource;
-        }
-
-        const ResourceType* Get() const
-        {
-            if (!IsValid()) return nullptr;
-            return Engine::Instance().GetResourceManager()
-                        .GetResourceTableFor<ResourceType>()
-                        .m_vResourceSlots[m_nIndex].m_pResource;
-        }
+        // These 3 are defined in ResourceManager.h since they depend on it's types
+        bool IsValid() const noexcept;
+        ResourceType* Get();
+        const ResourceType* Get() const;
 
         static constexpr Handle Null() noexcept { return {}; }
 
@@ -133,21 +100,9 @@ namespace based
             AddRef();
         }
 
-        void AddRef()
-        {
-            if (m_nIndex != kInvalidIndex) return;
-            ++Engine::Instance().GetResourceManager()
-                                .GetResourceTableFor<ResourceType>()
-                                    .m_vResourceSlots[m_nIndex].m_nReferences;
-        }
-        
-        void UnRef()
-        {
-            if (m_nIndex != kInvalidIndex) return;
-            --Engine::Instance().GetResourceManager()
-                                .GetResourceTableFor<ResourceType>()
-                                    .m_vResourceSlots[m_nIndex].m_nReferences;
-        }
+        // Also defined in ResourceManager.h
+        void AddRef();
+        void UnRef();
         
         uint32 m_nIndex = kInvalidIndex;
         uint32 m_nGeneration = 0;

@@ -8,7 +8,7 @@
 
 namespace based
 {
-    static thread_local PlatformGraphicsContext s_ThreadGraphicsContexts[RenderManager::kFramesInFlight];
+    static thread_local PlatformGraphicsContext s_ThreadGraphicsContexts[RenderManager::kMaxFramesInFlight];
     
     RenderManager* RenderManager::Create()
     {
@@ -35,6 +35,32 @@ namespace based
         {
             m_pGraphicsEngine->Initialize();
         }
+    }
+
+    void RenderManager::BeginRender()
+    {
+        m_pGraphicsEngine->FrameSync({
+            m_aFrameCompletion[m_nCurrentFrameInFlightIndex][0], m_aFrameCompletion[m_nCurrentFrameInFlightIndex][1]
+        });
+        m_pGraphicsEngine->BeginRender();
+    }
+
+    void RenderManager::Render()
+    {
+        for (const auto& pPass : m_vGraphicsSystems)
+        {
+            if (!pPass) continue;
+            
+            pPass->BeginRender();
+            pPass->Render();
+            pPass->EndRender();
+        }
+    }
+
+    void RenderManager::EndRender()
+    {
+        m_nCurrentFrameInFlightIndex++;
+        m_nCurrentFrameInFlightIndex %= kMaxFramesInFlight;
     }
 
     eAntiAliasingMode RenderManager::GetAntiAliasingMode() const

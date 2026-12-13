@@ -31,9 +31,9 @@ namespace based
 
         [[nodiscard]] T* allocate(size_t numElements)
         {
-            AllocatorScope ac(Pool);
+            MemoryPoolHeader* pPool = MemoryPoolHeader::GetPoolByID(Pool);
 
-            return static_cast<pointer>(MemoryManager::MemAlign(numElements * sizeof(T), GetPlatformDefaultAlignment()));
+            return static_cast<pointer>(MemoryManager::MemAlign(pPool, numElements * sizeof(T), GetPlatformDefaultAlignment()));
         }
 
         void deallocate(T* ptr, size_t size)

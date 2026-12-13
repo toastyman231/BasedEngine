@@ -1,21 +1,17 @@
 ﻿#pragma once
 
+#include <vulkan/vulkan.hpp>
+
+#include "../../core/Handle.h"
 #include "../../graphics/GraphicsContext.h"
 #include "../../memory/MemoryPoolHeader.h"
-
-#include <vulkan/vulkan.hpp>
+#include "../GraphicsPlatformDefines.h"
 
 namespace based
 {
-    class VulkanGpuBuffer;
-    enum class eQueueType : uint8;
-
-    class TimelineSemaphore final
+    struct BeginRenderInfo final
     {
-        friend class VulkanGraphicsContext;
-        
-        uint64 m_nTimelineValue = 0;
-        vk::Semaphore m_Semaphore = nullptr;
+        vk::RenderingInfo m_renderInfo;
     };
     
     // The graphics context will be double buffered, so nothing inside it needs to be.
@@ -29,6 +25,7 @@ namespace based
 
         void Initialize() override;
         void BeginRender() override;
+        void EndRender() override;
 
         // Assumes that the destination buffer is already properly sized to handle however many elements you're copying
         void CopyBuffer(IGpuBuffer* pDest, IGpuBuffer* pSource, uint32 stFirstElementIndex = 0,
@@ -38,22 +35,29 @@ namespace based
             vk::PipelineStageFlags2 nNextStage, vk::AccessFlags2 nNextAccess);
         static bool DoesBufferNeedTransition(const VulkanGpuBuffer* pBuffer, vk::AccessFlags2 nNextAccess);
 
+        // If pCB is passed, the barrier will be emitted immediately, otherwise it will simply be written into
+        // outBarrier, and the caller can use that to batch many transitions together.
+        void TransitionImage(Handle<Texture>& hTexture, vk::PipelineStageFlags2 nNextStage,
+            vk::AccessFlags2 nNextAccess, vk::ImageLayout nNextLayout, eQueueType nNextQueue,
+            vk::ImageMemoryBarrier2& outBarrier, vk::CommandBuffer* pCB = nullptr);
+        static bool DoesImageNeedTransition(const VulkanSystemTexture* pSysTex, vk::AccessFlags2 nNextAccess);
+
         // Valid as long as you call it after BeginRender
         vk::CommandBuffer& GetActiveGraphicsCB() { return m_vGraphicsBuffers[m_nActiveGraphicsCBIndex]; }
         vk::CommandBuffer& GetActiveComputeCB();
         vk::CommandBuffer& GetActiveTransferCB();
 
     private:
-        static void SetTimelineValue(TimelineSemaphore& semaphore, uint64 nValue);
         void ResetCommandBuffers();
 
+        void StartRenderPass(const BeginRenderInfo& renderInfo) override;
+        void SuspendCurrentRenderPass() override;
+        void StopCurrentRenderPass() override;
+        void ResumeRenderPass(const BeginRenderInfo& renderInfo) override;
+        
         std::vector<vk::CommandBuffer> m_vGraphicsBuffers;
         std::vector<vk::CommandBuffer> m_vComputeBuffers;
         std::vector<vk::CommandBuffer> m_vTransferBuffers;
-        
-        TimelineSemaphore m_GraphicsTimelineSemaphore;
-        TimelineSemaphore m_ComputeTimelineSemaphore;
-        TimelineSemaphore m_TransferTimelineSemaphore;
         
         vk::CommandPool m_GraphicsCommandPool = nullptr;
         vk::CommandPool m_ComputeCommandPool = nullptr;

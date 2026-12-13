@@ -17,7 +17,7 @@ namespace based
     // so we just enforce that they aren't default constructible
     // Resources also need a UUID so we can track them easily
     template <typename T>
-    concept Resource = requires(T t)
+    concept ResourceContract = requires(T t)
     {
         { T::IsResource } -> std::convertible_to<bool>;
         { t.GetUUID() } -> std::same_as<UUID>;

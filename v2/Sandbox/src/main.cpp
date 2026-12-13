@@ -1,9 +1,12 @@
 #include "based/main.h"
 
 #include "based/core/Handle.h"
-#include "based/graphics/GraphicsPlatformDefines.h"
+#include "based/graphics/GraphicsPlatformImpl.h"
+#include "based/graphics/Shader.h"
+#include "based/graphics/Mesh.h"
 #include "based/graphics/RenderManager.h"
 #include "based/graphics/ShaderReflection.h"
+#include "based/memory/ResourceManager.h"
 #include "rfl/msgpack.hpp"
 
 namespace based

@@ -4,6 +4,7 @@
 #include "Engine.h"
 #include "graphics/GraphicsPlatformDefines.h"
 #include "graphics/RenderManager.h"
+#include "graphics/vulkan/VulkanGraphicsContext.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
 
 namespace based

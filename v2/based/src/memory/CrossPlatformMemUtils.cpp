@@ -112,7 +112,7 @@ namespace based
                 BASED_ASSERT_FMT(pHeader, "No valid memory pool for ID {} found!", eParentPoolID);
                 if (!pHeader) continue;
 
-                pBackingMem = MemoryManager::MemAlign(*pHeader,
+                pBackingMem = MemoryManager::MemAlign(pHeader,
                     stPoolSize + sizeof(MemoryPoolHeader) + sizeof(MemPoolTLSFAllocator),
                     GetPlatformDefaultAlignment());
             } else

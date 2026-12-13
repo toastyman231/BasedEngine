@@ -16,28 +16,34 @@
 namespace based
 {
     static std::unordered_map<UUID, vk::Image> s_imageAllocationMap;
-    static std::mutex s_imageAllocationMutex;
-    
+    static std::shared_mutex s_imageAllocationMutex;
+
+    vk::ImageAspectFlags VulkanSystemTexture::GetImageAspectFromFlags(eTextureFlags flags)
+    {
+        vk::ImageAspectFlags nImageAspect;
+        if (HasBit(flags, eTextureFlags::kDepthOnly))
+        {
+            nImageAspect |= vk::ImageAspectFlagBits::eDepth;
+        }
+        if (HasBit(flags, eTextureFlags::kStencilOnly))
+        {
+            nImageAspect |= vk::ImageAspectFlagBits::eStencil;
+        }
+        if (!HasBit(flags, eTextureFlags::kDepthStencil))
+        {
+            nImageAspect |= vk::ImageAspectFlagBits::eColor;
+        }
+
+        return nImageAspect;
+    }
+
     VulkanSystemTexture* VulkanSystemTexture::AllocateSystemTexture(const TextureBuilder& textureBuilder)
     {
         VulkanSystemTexture* pSysTex = new VulkanSystemTexture();
 
         pSysTex->m_pImage = pSysTex->FindOrCreateAllocation(textureBuilder);
 
-        vk::ImageAspectFlags nImageAspect;
-        if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kDepthOnly))
-        {
-            nImageAspect |= vk::ImageAspectFlagBits::eDepth;
-        }
-        if (HasBit(textureBuilder.m_nFlags, eTextureFlags::kStencilOnly))
-        {
-            nImageAspect |= vk::ImageAspectFlagBits::eStencil;
-        }
-
-        if (!HasBit(textureBuilder.m_nFlags, eTextureFlags::kDepthStencil))
-        {
-            nImageAspect |= vk::ImageAspectFlagBits::eColor;
-        }
+        vk::ImageAspectFlags nImageAspect = GetImageAspectFromFlags(textureBuilder.m_nFlags);
 
         auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         
@@ -60,17 +66,15 @@ namespace based
 
     vk::Image* VulkanSystemTexture::FindOrCreateAllocation(const TextureBuilder& textureBuilder)
     {
-        std::scoped_lock lock(s_imageAllocationMutex);
-         
         if (s_imageAllocationMap.contains(textureBuilder.GetUUID()))
         {
+            std::shared_lock lock(s_imageAllocationMutex);
             return &s_imageAllocationMap[textureBuilder.GetUUID()];
         }
         
         vk::SampleCountFlagBits nSampleCount;
         switch (Engine::Instance().GetRenderManager().GetAntiAliasingMode())
         {
-        default: // INTENTIONAL FALLTHROUGH
         case eAntiAliasingMode::kNone:
             nSampleCount = vk::SampleCountFlagBits::e1;
             break;
@@ -120,11 +124,13 @@ namespace based
             .setUsage(nUsage)
             .setInitialLayout(vk::ImageLayout::eUndefined);
 
+        vk::Image* pImage = nullptr;
         {
             AllocatorScope ac(ePoolIdentifier::kPersistentPool);
+            std::unique_lock lock(s_imageAllocationMutex);
             s_imageAllocationMap[textureBuilder.GetUUID()] = nullptr;
+            pImage = &s_imageAllocationMap[textureBuilder.GetUUID()];
         }
-        vk::Image* pImage = &s_imageAllocationMap[textureBuilder.GetUUID()];
 
         auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
         check(GE.GetDevice().createImage(&imageCI, GE.GetAllocationCallbacks(), pImage));

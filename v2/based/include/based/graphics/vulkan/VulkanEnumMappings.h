@@ -65,9 +65,9 @@ namespace based
             TextureFormatMap::Mapping{eTextureFormat::kRGBA32_SFLOAT,   vk::Format::eR32G32B32A32Sfloat},
 
             // Depth
+            TextureFormatMap::Mapping{eTextureFormat::kD32_SFLOAT_S8_UINT,  vk::Format::eD32SfloatS8Uint},
             TextureFormatMap::Mapping{eTextureFormat::kD32_SFLOAT,          vk::Format::eD32Sfloat},
             TextureFormatMap::Mapping{eTextureFormat::kD24_UNORM_S8_UINT,   vk::Format::eD24UnormS8Uint},
-            TextureFormatMap::Mapping{eTextureFormat::kD32_SFLOAT_S8_UINT,  vk::Format::eD32SfloatS8Uint},
             TextureFormatMap::Mapping{eTextureFormat::kD16_UNORM,           vk::Format::eD16Unorm},
 
             // Compressed

@@ -2,7 +2,8 @@
 
 namespace based
 {
-    struct TrieNode final {
+    struct TrieNode final
+    {
         std::unordered_map<char, std::unique_ptr<TrieNode>> m_Children;
         std::string_view m_strReplacement;
         size_t m_stMatchLength = 0;

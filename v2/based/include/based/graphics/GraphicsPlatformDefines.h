@@ -1,42 +1,20 @@
 ﻿#pragma once
 
 #ifdef BASED_USE_VULKAN
-#include "vulkan/VulkanGpuBuffer.h"
 namespace based
 {
-    using PlatformGpuBuffer = VulkanGpuBuffer;
-}
-#undef BASED_HIDE_INCLUDE
-#else
-#error "You need to define a PlatformGpuBuffer for this platform!"
-#endif
+    class VulkanGpuBuffer;
+    class VulkanGraphicsContext;
+    class VulkanSystemTexture;
+    class VulkanShader;
+    class VulkanRenderTarget;
 
-#if defined(BASED_USE_VULKAN)
-#include "vulkan/VulkanGraphicsContext.h"
-namespace based
-{
+    using PlatformGpuBuffer       = VulkanGpuBuffer;
     using PlatformGraphicsContext = VulkanGraphicsContext;
+    using SystemTexture           = VulkanSystemTexture;
+    using PlatformShader          = VulkanShader;
+    using PlatformRenderTarget    = VulkanRenderTarget;
 }
 #else
-#error "You need to define a GraphicsContext for this platform!"
-#endif
-
-#ifdef BASED_USE_VULKAN
-#include "vulkan/VulkanSystemTexture.h"
-namespace based
-{
-    using SystemTexture = VulkanSystemTexture;
-}
-#else
-#error "You need to define a SystemTexture for this platform!"
-#endif
-
-#ifdef BASED_USE_VULKAN
-#include "vulkan/VulkanShader.h"
-namespace based
-{
-    using PlatformShader = VulkanShader;
-}
-#else
-#error "You need to define a PlatformShader for this platform!"
+#error "Unsupported platform: define the Platform* aliases"
 #endif

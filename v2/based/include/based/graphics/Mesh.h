@@ -57,7 +57,7 @@ namespace based
         ePoolIdentifier m_nPoolToUse = ePoolIdentifier::kPersistentDeviceGraphicsPool;
     };
 
-    template <typename VertexType = Vertex, typename IndexType = uint16>
+    template <typename VertexType, typename IndexType>
     requires IsIndexType<IndexType>
     class Mesh final : public NonCopyable
     {

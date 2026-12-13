@@ -427,9 +427,22 @@ namespace based
         return true;
     }
 
-    void VulkanGraphicsEngine::SubmitTransfer(const vk::SubmitInfo& submitInfo, const vk::Fence& fence) const
+    uint64 VulkanGraphicsEngine::Submit(const vk::SubmitInfo& submitInfo, const vk::Fence& fence)
     {
-        m_TransferQueue.submit(submitInfo, fence);
+        std::scoped_lock lock(m_GraphicsMutex);
+        return SubmitInternal(m_GraphicsQueue, m_GraphicsTimelineSemaphore, submitInfo, fence);
+    }
+
+    uint64 VulkanGraphicsEngine::SubmitCompute(const vk::SubmitInfo& submitInfo, const vk::Fence& fence)
+    {
+        std::scoped_lock lock(m_ComputeMutex);
+        return SubmitInternal(m_ComputeQueue, m_ComputeTimelineSemaphore, submitInfo, fence);
+    }
+
+    uint64 VulkanGraphicsEngine::SubmitTransfer(const vk::SubmitInfo& submitInfo, const vk::Fence& fence)
+    {
+        std::scoped_lock lock(m_TransferMutex);
+        return SubmitInternal(m_TransferQueue, m_TransferTimelineSemaphore, submitInfo, fence);
     }
 
     const vk::AllocationCallbacks* VulkanGraphicsEngine::GetAllocationCallbacks()
@@ -504,6 +517,12 @@ namespace based
         }
     }
 
+    eTextureFormat VulkanGraphicsEngine::GetRenderTargetFormat() const
+    {
+        // TODO: Consider B10R11G11 for HDR mode
+        return m_bHDRMode ? eTextureFormat::kRGBA16_SFLOAT : eTextureFormat::kRGBA8_SRGB;
+    }
+
     eTextureFormat VulkanGraphicsEngine::GetDepthFormat() const
     {
         static eTextureFormat nTextureFormat = eTextureFormat::kNone;
@@ -511,7 +530,7 @@ namespace based
         if (nTextureFormat == eTextureFormat::kNone)
         {
             vk::Format nDepthFormat = vk::Format::eUndefined;
-            auto& GE = static_cast<VulkanGraphicsEngine&>(Engine::Instance().GetGraphicsEngine());
+            auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
 
             // Yes, we're iterating the entire format list. This is only done once and then cached, so it's probably fine.
             // The reason is so that I don't have to maintain two lists of formats
@@ -533,6 +552,10 @@ namespace based
                     nDepthFormat = nFormat;
                     break;
                 }
+            }
+            if (nDepthFormat == vk::Format::eUndefined)
+            {
+                nDepthFormat = vk::Format::eD32Sfloat; // Should be available on all devices
             }
             nTextureFormat = VulkanTextureFormatMap.map(nDepthFormat);
         }
@@ -838,6 +861,23 @@ namespace based
         {
             check(GetDevice().createSemaphore(&semaphoreCI, GetAllocationCallbacks(), &semaphore));
         }
+
+        vk::SemaphoreTypeCreateInfo semaphoreTypeCI{};
+        semaphoreTypeCI
+            .setSemaphoreType(vk::SemaphoreType::eTimeline)
+            .setInitialValue(0);
+
+        vk::SemaphoreCreateInfo timelineCI{};
+        timelineCI
+            .setPNext(&semaphoreTypeCI)
+            .setFlags(vk::SemaphoreCreateFlags());
+            
+        check(GetDevice().createSemaphore(&timelineCI,
+            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_GraphicsTimelineSemaphore.m_Semaphore));
+        check(GetDevice().createSemaphore(&timelineCI,
+            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_ComputeTimelineSemaphore.m_Semaphore));
+        check(GetDevice().createSemaphore(&timelineCI,
+            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_TransferTimelineSemaphore.m_Semaphore));
     }
     
     void VulkanGraphicsEngine::Shutdown()
@@ -845,6 +885,42 @@ namespace based
 #ifdef BASED_CONFIG_DEBUG
         m_Instance.destroyDebugUtilsMessengerEXT(m_Messenger, GetAllocationCallbacks());
 #endif
+    }
+
+    void VulkanGraphicsEngine::FrameSync(const std::array<uint64, 2>& aValues)
+    {
+        // We don't wait on the transfer queue because we assume that anything that was uploaded on it has
+        // already been used, or it's still going and something on a future frame will use it
+        std::array<vk::Semaphore, 2> aSemaphores = {
+            m_GraphicsTimelineSemaphore.m_Semaphore, m_ComputeTimelineSemaphore.m_Semaphore
+        };
+        
+        vk::SemaphoreWaitInfo waitInfo{};
+        waitInfo
+            .setSemaphoreCount(2)
+            .setPSemaphores(aSemaphores.data())
+            .setPValues(aValues.data());
+        vk::Result result = GetDevice().waitSemaphores(waitInfo, std::numeric_limits<uint64>::max());
+
+        BASED_ASSERT_FMT(result == vk::Result::eSuccess,
+            "Error waiting on semaphores, returned result {}", vk::to_string(result));
+    }
+
+    void VulkanGraphicsEngine::BeginRender()
+    {
+        checkSwapchain(GetDevice().acquireNextImageKHR(m_Swapchain, std::numeric_limits<uint64>::max(),
+            m_ImageAcquiredSemaphores[Engine::Instance().GetRenderManager().GetFrameIndex()],
+            nullptr, &m_nSwapchainImageIndex));
+        
+    }
+
+    uint64 VulkanGraphicsEngine::SubmitInternal(const vk::Queue& queue, TimelineSemaphore& semaphore,
+                                                const vk::SubmitInfo& submitInfo, const vk::Fence& fence)
+    {
+        semaphore.m_nTimelineValue++;
+        queue.submit(submitInfo, fence);
+
+        return semaphore.m_nTimelineValue;
     }
 
     void VulkanGraphicsEngine::SetupGraphicsQueueFamily(const std::vector<vk::QueueFamilyProperties>& vQueueFamilyProps)

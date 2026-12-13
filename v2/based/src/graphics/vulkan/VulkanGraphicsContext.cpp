@@ -17,8 +17,7 @@ namespace based
     
     void VulkanGraphicsContext::Initialize()
     {
-        static bool bDoOnce = false;
-        if (bDoOnce)
+        if (m_bInitialized)
         {
             BASED_WARN("Trying to initialize a GraphicsContext a second time!");
             return;
@@ -33,23 +32,6 @@ namespace based
             m_vComputeBuffers.reserve(kInitialBufferListSize);
             m_vTransferBuffers.reserve(kInitialBufferListSize);
         }
-
-        vk::SemaphoreTypeCreateInfo semaphoreTypeCI{};
-        semaphoreTypeCI
-            .setSemaphoreType(vk::SemaphoreType::eTimeline)
-            .setInitialValue(0);
-
-        vk::SemaphoreCreateInfo semaphoreCI{};
-        semaphoreCI
-            .setPNext(&semaphoreTypeCI)
-            .setFlags(vk::SemaphoreCreateFlags());
-            
-        check(GE.GetDevice().createSemaphore(&semaphoreCI,
-            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_GraphicsTimelineSemaphore.m_Semaphore));
-        check(GE.GetDevice().createSemaphore(&semaphoreCI,
-            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_ComputeTimelineSemaphore.m_Semaphore));
-        check(GE.GetDevice().createSemaphore(&semaphoreCI,
-            VulkanGraphicsEngine::GetAllocationCallbacks(), &m_TransferTimelineSemaphore.m_Semaphore));
 
         const uint32 nGraphicsFamilyIndex = GE.GetGraphicsQueueFamilyIndex();
         const uint32 nComputeFamilyIndex = GE.GetComputeQueueFamilyIndex();
@@ -91,7 +73,6 @@ namespace based
                 VulkanGraphicsEngine::GetAllocationCallbacks(), &m_TransferCommandPool));
         }
 
-        bDoOnce = true;
         m_bInitialized = true;
     }
 
@@ -101,11 +82,6 @@ namespace based
         BASED_ASSERT(m_bInitialized, "You must initialize the context before rendering!");
         if (m_bInRender || !m_bInitialized) return;
 
-        // Reset the timeline to zero
-        SetTimelineValue(m_GraphicsTimelineSemaphore, 0);
-        SetTimelineValue(m_ComputeTimelineSemaphore, 0);
-        SetTimelineValue(m_TransferTimelineSemaphore, 0);
-
         // Reset (or initialize) command buffers
         ResetCommandBuffers();
 
@@ -114,12 +90,18 @@ namespace based
         g_cbBeginInfo.setFlags(vk::CommandBufferUsageFlagBits::eOneTimeSubmit);
         
         check(GetActiveGraphicsCB().begin(&g_cbBeginInfo));
-
         // Compute and transfer only begin once we actually request one of those operations
+
+        m_bInRender = true;
+    }
+
+    void VulkanGraphicsContext::EndRender()
+    {
+        m_bInRender = false;
     }
 
     void VulkanGraphicsContext::CopyBuffer(IGpuBuffer* pDest, IGpuBuffer* pSource, 
-        uint32 stFirstElementIndex, size_t stNumElementsToCopy, bool bImmediateCopy)
+                                           uint32 stFirstElementIndex, size_t stNumElementsToCopy, bool bImmediateCopy)
     {
         BASED_ASSERT(pDest, "Do not copy to a null buffer!");
         if (!pDest) return;
@@ -206,7 +188,7 @@ namespace based
             .setSize(stCopySize);
 
         cb.copyBuffer(pSourceVkBuffer->GetBuffer(), pDestVkBuffer->GetBuffer(), vkBufferCopy);
-
+        
         if (bImmediateCopy)
         {
             cb.end();
@@ -252,28 +234,31 @@ namespace based
         uint32 nSrcQueueFamily = GE.GetQueueFamilyIndexForType(pBuffer->m_nCurrentQueueType);
         uint32 nDstQueueFamily = GE.GetQueueFamilyIndexForType(nNextQueue);
 
-        if (pBuffer->m_nCurrentQueueType == nNextQueue && DoesBufferNeedTransition(pBuffer, nNextAccess))
+        if (pBuffer->m_nCurrentQueueType == nNextQueue)
         {
-            // Same queue, just need to emit a memory barrier
+            if (DoesBufferNeedTransition(pBuffer, nNextAccess))
+            {
+                // Same queue, just need to emit a memory barrier
             
-            vk::BufferMemoryBarrier2 barrier{};
-            barrier
-                .setSrcStageMask(pBuffer->m_nCurrentStage)
-                .setDstStageMask(nNextStage)
-                .setSrcAccessMask(pBuffer->m_nCurrentAccess)
-                .setDstAccessMask(nNextAccess)
-                .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
-                .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
-                .setBuffer(pBuffer->GetBuffer())
-                .setOffset(0)
-                .setSize(vk::WholeSize);
+                vk::BufferMemoryBarrier2 barrier{};
+                barrier
+                    .setSrcStageMask(pBuffer->m_nCurrentStage)
+                    .setDstStageMask(nNextStage)
+                    .setSrcAccessMask(pBuffer->m_nCurrentAccess)
+                    .setDstAccessMask(nNextAccess)
+                    .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setBuffer(pBuffer->GetBuffer())
+                    .setOffset(0)
+                    .setSize(vk::WholeSize);
 
-            vk::DependencyInfo dependencyInfo{};
-            dependencyInfo
-                .setBufferMemoryBarrierCount(1)
-                .setPBufferMemoryBarriers(&barrier);
+                vk::DependencyInfo dependencyInfo{};
+                dependencyInfo
+                    .setBufferMemoryBarrierCount(1)
+                    .setPBufferMemoryBarriers(&barrier);
 
-            cb.pipelineBarrier2(&dependencyInfo);
+                cb.pipelineBarrier2(&dependencyInfo);
+            }
         } else if (pBuffer->m_nCurrentQueueType != nNextQueue && nSrcQueueFamily == nDstQueueFamily)
         {
             // Different queues, same families, so we need to make sure the src queue is done before using it
@@ -288,6 +273,9 @@ namespace based
         } else if (pBuffer->m_nCurrentQueueType != nNextQueue && nSrcQueueFamily != nDstQueueFamily)
         {
             // Different queues, different families. Must transfer ownership and acquire on new queue.
+
+            // Release and acquire must occur here, since this is the only place we know both src and dest queues.
+            // We also need timeline ordering like above, since once this queue takes it the other queue can't use it.
         } else
         {
             // I'm not sure what situation would land us here, but I don't think it's a good one
@@ -316,7 +304,97 @@ namespace based
 
         return (pBuffer->m_nCurrentAccess & nWriteMask) || (nNextAccess & nWriteMask);
     }
-    
+
+    void VulkanGraphicsContext::TransitionImage(Handle<Texture>& hTexture,
+        vk::PipelineStageFlags2 nNextStage, vk::AccessFlags2 nNextAccess, vk::ImageLayout nNextLayout,
+        eQueueType nNextQueue, vk::ImageMemoryBarrier2& outBarrier, vk::CommandBuffer* pCB /*= nullptr*/)
+    {
+        BASED_ASSERT(hTexture, "Do not transition a null texture!");
+        if (!hTexture) return;
+
+        BASED_ASSERT(nNextQueue != eQueueType::kNone, "Do not try to pass off to no queue!");
+        if (nNextQueue == eQueueType::kNone) return;
+
+        VulkanSystemTexture* pSysTex = hTexture->GetSystemTexture();
+        BASED_ASSERT(pSysTex, "Do not transition a null texture!");
+        if (!pSysTex) return;
+
+        if (pSysTex->m_nCurrentQueueType == eQueueType::kNone)
+        {
+            // Prevent us doing more work than necessary kNone queue will never equal nNextQueue
+            pSysTex->m_nCurrentQueueType = nNextQueue;
+        }
+
+        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
+
+        uint32 nSrcQueueFamily = GE.GetQueueFamilyIndexForType(pSysTex->m_nCurrentQueueType);
+        uint32 nDstQueueFamily = GE.GetQueueFamilyIndexForType(nNextQueue);
+
+        const bool bQueueChanged = pSysTex->m_nCurrentQueueType != nNextQueue;
+        const bool bFamilyChanged = nSrcQueueFamily != nDstQueueFamily;
+        const bool bNeedsBarrier = pSysTex->m_nCurrentLayout != nNextLayout || DoesImageNeedTransition(pSysTex, nNextAccess);
+
+        if (!bQueueChanged)
+        {
+            if (bNeedsBarrier)
+            {
+                // Same queue, so we can just emit the barrier
+                outBarrier
+                    .setSrcStageMask(pSysTex->m_nCurrentStage)
+                    .setDstStageMask(nNextStage)
+                    .setSrcAccessMask(pSysTex->m_nCurrentAccess)
+                    .setDstAccessMask(nNextAccess)
+                    .setSrcQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setDstQueueFamilyIndex(vk::QueueFamilyIgnored)
+                    .setOldLayout(pSysTex->m_nCurrentLayout)
+                    .setNewLayout(nNextLayout)
+                    .setImage(*pSysTex->m_pImage)
+                    .subresourceRange
+                        .setAspectMask(VulkanSystemTexture::GetImageAspectFromFlags(hTexture->GetFlags()))
+                        .setLevelCount(vk::RemainingMipLevels)
+                        .setLayerCount(vk::RemainingArrayLayers);
+            }
+        } else if (!bFamilyChanged)
+        {
+            // Different queues, same family. Needs timeline semaphore ordering, plus a barrier to transition layout.
+            // Barrier is only necessary if layouts differ.
+        } else
+        {
+            // Different queues, different family. Must release and acquire, which will also transition layout.
+            // Also needs timeline ordering.
+        }
+
+        if (pCB)
+        {
+            vk::DependencyInfo dependencyInfo{};
+            dependencyInfo.setImageMemoryBarrierCount(1).setPImageMemoryBarriers(&outBarrier);
+            pCB->pipelineBarrier2(&dependencyInfo);
+        }
+
+        pSysTex->m_nCurrentStage = nNextStage;
+        pSysTex->m_nCurrentAccess = nNextAccess;
+        pSysTex->m_nCurrentLayout = nNextLayout;
+        pSysTex->m_nCurrentQueueType = nNextQueue;
+    }
+
+    bool VulkanGraphicsContext::DoesImageNeedTransition(const VulkanSystemTexture* pSysTex, vk::AccessFlags2 nNextAccess)
+    {
+        if (pSysTex->m_nCurrentAccess == vk::AccessFlagBits2::eNone)
+        {
+            return false;
+        }
+
+        constexpr vk::AccessFlags2 nWriteMask =
+            vk::AccessFlagBits2::eShaderStorageWrite |
+            vk::AccessFlagBits2::eTransferWrite |
+            vk::AccessFlagBits2::eColorAttachmentWrite |
+            vk::AccessFlagBits2::eDepthStencilAttachmentWrite |
+            vk::AccessFlagBits2::eHostWrite |
+            vk::AccessFlagBits2::eMemoryWrite;
+
+        return (pSysTex->m_nCurrentAccess & nWriteMask) || (nNextAccess & nWriteMask);
+    }
+
     vk::CommandBuffer& VulkanGraphicsContext::GetActiveComputeCB()
     {
         VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
@@ -379,24 +457,6 @@ namespace based
         return cb;
     }
 
-    void VulkanGraphicsContext::SetTimelineValue(TimelineSemaphore& semaphore, uint64 nValue)
-    {
-        BASED_ASSERT(semaphore.m_Semaphore, "Can't signal an invalid semaphore!");
-        if (!semaphore.m_Semaphore) return;
-
-        // This isn't really an issue, so not worth asserting over
-        if (semaphore.m_nTimelineValue == nValue) return;
-        
-        static vk::SemaphoreSignalInfo signalInfo{};
-        signalInfo.setSemaphore(semaphore.m_Semaphore).setValue(nValue);
-
-        VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
-
-        check(GE.GetDevice().signalSemaphore(&signalInfo));
-
-        semaphore.m_nTimelineValue = nValue;
-    }
-
     void VulkanGraphicsContext::ResetCommandBuffers()
     {
         VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
@@ -412,51 +472,86 @@ namespace based
             check(GE.GetDevice().allocateCommandBuffers(&cbAllocInfo, m_vGraphicsBuffers.data()));
         } else
         {
-            for (const auto& cb : m_vGraphicsBuffers)
-            {
-                if (!cb) continue;
-                cb.reset({});
-            }
+            GE.GetDevice().resetCommandPool(m_GraphicsCommandPool);
         }
         m_nActiveGraphicsCBIndex = 0;
 
-        if (m_vComputeBuffers.empty())
+        // Compute and Transfer CBs get allocated lazily when you request them, so we can skip setup here
+
+        if (!m_vComputeBuffers.empty())
         {
-            m_vComputeBuffers.resize(1);
-            
-            vk::CommandBufferAllocateInfo cbAllocInfo{};
-            cbAllocInfo
-                .setCommandPool(m_ComputeCommandPool)
-                .setCommandBufferCount(1);
-            check(GE.GetDevice().allocateCommandBuffers(&cbAllocInfo, m_vComputeBuffers.data()));
-        } else
-        {
-            for (const auto& cb : m_vComputeBuffers)
-            {
-                if (!cb) continue;
-                cb.reset({});
-            }
+            GE.GetDevice().resetCommandPool(m_ComputeCommandPool);
         }
         m_nActiveComputeCBIndex = 0;
 
         if (m_vTransferBuffers.empty())
         {
-            m_vTransferBuffers.resize(1);
-            
-            vk::CommandBufferAllocateInfo cbAllocInfo{};
-            cbAllocInfo
-                .setCommandPool(m_TransferCommandPool)
-                .setCommandBufferCount(1);
-            check(GE.GetDevice().allocateCommandBuffers(&cbAllocInfo, m_vTransferBuffers.data()));
-        } else
-        {
-            for (const auto& cb : m_vTransferBuffers)
-            {
-                if (!cb) continue;
-                cb.reset({});
-            }
+            GE.GetDevice().resetCommandPool(m_TransferCommandPool);
         }
         m_nActiveTransferCBIndex = 0;
+    }
+
+    void VulkanGraphicsContext::StartRenderPass(const BeginRenderInfo& renderInfo)
+    {
+        GetActiveGraphicsCB().beginRendering(renderInfo.m_renderInfo);
+    }
+
+    void VulkanGraphicsContext::SuspendCurrentRenderPass()
+    {
+        GetActiveGraphicsCB().endRendering();
+    }
+    
+    void VulkanGraphicsContext::StopCurrentRenderPass()
+    {
+        GetActiveGraphicsCB().endRendering();
+    }
+    
+    void VulkanGraphicsContext::ResumeRenderPass(const BeginRenderInfo& renderInfo)
+    {
+        // We don't want to clear twice, so we make a copy and change eClear load ops to eLoad
+        vk::RenderingInfo renderingInfo = renderInfo.m_renderInfo;
+        
+        // Copy color attachments.
+        std::vector<vk::RenderingAttachmentInfo> colorAttachments(
+            renderingInfo.pColorAttachments,
+            renderingInfo.pColorAttachments + renderingInfo.colorAttachmentCount
+        );
+
+        for (auto& attachment : colorAttachments)
+        {
+            if (attachment.loadOp == vk::AttachmentLoadOp::eClear)
+                attachment.loadOp = vk::AttachmentLoadOp::eLoad;
+        }
+
+        renderingInfo.pColorAttachments = colorAttachments.data();
+
+        // Copy depth attachment.
+        vk::RenderingAttachmentInfo depthAttachment;
+
+        if (renderingInfo.pDepthAttachment)
+        {
+            depthAttachment = *renderingInfo.pDepthAttachment;
+
+            if (depthAttachment.loadOp == vk::AttachmentLoadOp::eClear)
+                depthAttachment.loadOp = vk::AttachmentLoadOp::eLoad;
+
+            renderingInfo.pDepthAttachment = &depthAttachment;
+        }
+
+        // Copy stencil attachment.
+        vk::RenderingAttachmentInfo stencilAttachment;
+
+        if (renderingInfo.pStencilAttachment)
+        {
+            stencilAttachment = *renderingInfo.pStencilAttachment;
+
+            if (stencilAttachment.loadOp == vk::AttachmentLoadOp::eClear)
+                stencilAttachment.loadOp = vk::AttachmentLoadOp::eLoad;
+
+            renderingInfo.pStencilAttachment = &stencilAttachment;
+        }
+        
+        GetActiveGraphicsCB().beginRendering(renderingInfo);
     }
 
     VulkanGraphicsContext& GetVulkanContext(IGraphicsContext& gc)

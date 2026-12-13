@@ -4,9 +4,6 @@
 
 namespace based {
     class Shader;
-}
-
-namespace based {
     enum class eAntiAliasingMode : uint8;
     struct ShaderEntryPoint;
 }

@@ -29,7 +29,7 @@ namespace based
         friend class Engine;
     public:
 
-        static constexpr uint32 kFramesInFlight = 2;
+        static constexpr uint32 kMaxFramesInFlight = 2;
 
         IGraphicsEngine& GetGraphicsEngine() const
         {
@@ -58,7 +58,13 @@ namespace based
             m_swapchainResizeDispatcher.sink<SwapchainResizeEventInfo>().disconnect(pObject);
         }
 
+        void MarkSwapchainDirty()
+        {
+            m_bSwapchainNeedsUpdate = true;
+        }
+
         IGraphicsContext& GetGraphicsContext() const;
+        uint32 GetFrameIndex() const { return m_nCurrentFrameInFlightIndex; }
 
     private:
         RenderManager() = default;
@@ -68,11 +74,18 @@ namespace based
 
         void InitializeGraphicsEngine();
 
+        void BeginRender();
+        void Render();
+        void EndRender();
+
         void Shutdown();
         
         entt::dispatcher m_swapchainResizeDispatcher;
+        // 0 - Graphics, 1 - Compute, 2 - Transfer (probably unused)
+        std::array<std::array<uint64, 3>, kMaxFramesInFlight> m_aFrameCompletion{};
         std::vector<std::unique_ptr<IGraphicsSystem>> m_vGraphicsSystems;
         IGraphicsEngine* m_pGraphicsEngine = nullptr;
         uint32 m_nCurrentFrameInFlightIndex = 0;
+        bool m_bSwapchainNeedsUpdate = false;
     };
 }

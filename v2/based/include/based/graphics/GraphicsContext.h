@@ -1,20 +1,12 @@
 ﻿#pragma once
 
-namespace based {
-    enum class eQueueType : uint8;
-}
+#include "../core/stdx.h"
 
 namespace based
 {
     class IGpuBuffer;
-
-    using SubmitHandle = void*;
-
-    enum class eTransferDirection : uint8
-    {
-        kHostToDevice,
-        kDeviceToHost
-    };
+    struct BeginRenderInfo;
+    enum class eQueueType : uint8;
 
     class IGraphicsContext : public NonCopyable
     {
@@ -28,6 +20,14 @@ namespace based
         virtual void Initialize() = 0;
         // Run once per frame before doing any rendering
         virtual void BeginRender() = 0;
+        // Run once per frame after doing rendering
+        virtual void EndRender() = 0;
+
+        // Call to start a new render pass. If a render pass is already active, it will be saved and restored when this one ends.
+        void BeginRenderPass(const BeginRenderInfo& renderInfo);
+        
+        // Call to end a render pass. The RenderInfo that was used to start the previous pass will be restored.
+        void EndRenderPass();
 
         /**
          * @param pDest Buffer to copy to
@@ -40,7 +40,18 @@ namespace based
             IGpuBuffer* pDest, IGpuBuffer* pSource, uint32 stFirstElementIndex = 0,
             size_t stNumElementsToCopy = kMaxBufferElements, bool bImmediateCopy = false) = 0;
 
+        bool IsInitialized() const { return m_bInitialized; }
+        bool IsRendering() const { return m_bInRender; }
+        bool IsInRenderPass() const { return !m_RenderPassStack.empty(); }
+
+    private:
+        virtual void StartRenderPass(const BeginRenderInfo& renderInfo) = 0;
+        virtual void StopCurrentRenderPass() = 0;
+        virtual void SuspendCurrentRenderPass() = 0;
+        virtual void ResumeRenderPass(const BeginRenderInfo& renderInfo) = 0;
+
     protected:
+        std_p::vector<BeginRenderInfo> m_RenderPassStack;
         bool m_bInRender = false;
         bool m_bInitialized = false;
     };

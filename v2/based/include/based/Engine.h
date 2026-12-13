@@ -75,6 +75,7 @@ namespace based
         void Shutdown();
         void Update(float fDeltaTime);
         void Render();
+        void Present();
 
         // Flag helpers
         static void* flag_c_get(void *c, const char *name);

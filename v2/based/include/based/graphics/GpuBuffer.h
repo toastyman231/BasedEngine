@@ -1,8 +1,15 @@
 ﻿#pragma once
-#include "GraphicsPlatformDefines.h"
+
+#include "IGpuBuffer.h"
+#include "GraphicsPlatformImpl.h"
 
 namespace based
 {
+    template<class B>
+    concept GpuBufferBackend = std::derived_from<B, IGpuBuffer> && std::is_final_v<B>;
+
+    static_assert(GpuBufferBackend<PlatformGpuBuffer>, "Platform backend must derive from IGpuBuffer and be final");
+    
     template <typename T, eBufferType kBufferType>
     class GpuBuffer final : public NonCopyable
     {

@@ -1,32 +1,13 @@
 ﻿#include "pch.h"
 #include "graphics/RenderSystem.h"
 
+#include "Engine.h"
 #include "core/Window.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
+#include "memory/ResourceManager.h"
 
 namespace based
 {
-    void MainSceneRenderSystem::SetupAttachments()
-    {
-        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
-        auto& ResourceMan = Engine::Instance().GetResourceManager();
-
-        TextureBuilder builder{};
-        builder.SetName("SceneDepth");
-        builder.SetFormat(GE.GetDepthFormat());
-        // TODO: Use render resolution from settings, and make sure it updates when the user changes it
-        IVec2 v2WindowSize = Engine::Instance().GetWindow()->GetSize();
-        builder.SetSize(v2WindowSize.x, v2WindowSize.y);
-        builder.SetFlags(eTextureFlags::kRenderTarget | eTextureFlags::kDepthStencil);
-
-        Handle<Texture> hDepthTex = ResourceMan.CreateTexture(builder);
-        BASED_ASSERT(hDepthTex, "Something went wrong creating Main Scene Depth Texture!");
-
-        // Passing a null handle means we want to use the latest swapchain image
-        m_Attachments[0].CreateFrom(Handle<Texture>::Null());
-        m_Attachments[1].CreateFrom(hDepthTex);
-    }
-
     void IRenderSystem::Initialize()
     {
         SetupAttachments();
@@ -34,7 +15,19 @@ namespace based
 
     void IRenderSystem::BeginRender()
     {
-        // TODO: Setup rendering and stuff
+        auto& GC = Engine::Instance().GetRenderManager().GetGraphicsContext();
+        if (!GC.IsInitialized()) GC.Initialize();
+        GC.BeginRender();
+
+        m_RenderTarget.BeginRender();
+    }
+
+    void IRenderSystem::EndRender()
+    {
+        m_RenderTarget.EndRender();
+
+        auto& GC = Engine::Instance().GetRenderManager().GetGraphicsContext();
+        GC.EndRender();
     }
 
     std::unique_ptr<MainSceneRenderSystem> MainSceneRenderSystem::CreateSystem()
@@ -49,13 +42,46 @@ namespace based
         return pSystem;
     }
 
+    void MainSceneRenderSystem::SetupAttachments()
+    {
+        auto& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());
+        auto& ResourceMan = Engine::Instance().GetResourceManager();
+
+        // TODO: Use render resolution from settings, and make sure it updates when the user changes it
+        IVec2 v2WindowSize = Engine::Instance().GetWindow()->GetSize();
+        
+        {
+            TextureBuilder builder{};
+            builder.SetName("MainScene");
+            builder.SetFormat(GE.GetRenderTargetFormat());
+            builder.SetSize(v2WindowSize.x, v2WindowSize.y);
+            builder.SetFlags(eTextureFlags::kRenderTarget);
+
+            Handle<Texture> hDepthTex = ResourceMan.CreateTexture(builder);
+            BASED_ASSERT(hDepthTex, "Something went wrong creating Main Scene Texture!");
+
+            m_RenderTarget.AddAttachment(hDepthTex);
+        }
+        
+        {
+            TextureBuilder builder{};
+            builder.SetName("SceneDepth");
+            builder.SetFormat(GE.GetDepthFormat());
+            builder.SetSize(v2WindowSize.x, v2WindowSize.y);
+            builder.SetFlags(eTextureFlags::kRenderTarget
+                | (GE.IsCombinedDepthStencilFormat() ? eTextureFlags::kDepthStencil : eTextureFlags::kDepthOnly));
+            // TODO: Need to figure out what to do when depth and stencil are separate
+            BASED_ASSERT(GE.IsCombinedDepthStencilFormat(), "Figure out separate depth/stencil then remove this!");
+
+            Handle<Texture> hDepthTex = ResourceMan.CreateTexture(builder);
+            BASED_ASSERT(hDepthTex, "Something went wrong creating Main Scene Depth Texture!");
+
+            m_RenderTarget.AddDepthStencilAttachment(hDepthTex);
+        }
+    }
+
     void MainSceneRenderSystem::Render()
     {
         // TODO: Render the scene! (when we have one)
-    }
-
-    void MainSceneRenderSystem::EndRender()
-    {
-        // TODO: Clean up
     }
 }

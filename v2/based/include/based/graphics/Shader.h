@@ -1,6 +1,6 @@
 ﻿#pragma once
 
-#include "GraphicsPlatformDefines.h"
+#include "GraphicsPlatformImpl.h"
 #include "ShaderReflection.h"
 
 namespace based
