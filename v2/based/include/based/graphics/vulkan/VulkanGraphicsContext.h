@@ -51,7 +51,6 @@ namespace based
         void ResetCommandBuffers();
 
         void StartRenderPass(const BeginRenderInfo& renderInfo) override;
-        void SuspendCurrentRenderPass() override;
         void StopCurrentRenderPass() override;
         void ResumeRenderPass(const BeginRenderInfo& renderInfo) override;
         

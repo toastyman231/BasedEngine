@@ -100,6 +100,9 @@ namespace based
         uint32           GetWidth()       const { return m_nWidth; }
         uint32           GetHeight()      const { return m_nHeight; }
         Vec2             GetSize()        const { return {m_nWidth, m_nHeight}; }
+        uint32           GetDepth()       const { return m_nDepth; }
+        uint32           GetLayers()      const { return m_nLayers; }
+        uint32           GetMips()        const { return m_nNumMips; }
         eTextureFlags    GetFlags()       const { return m_nFlags; }
         eTextureFormat   GetFormat()      const { return m_nFormat; }
         eTextureType     GetTextureType() const { return m_nTextureType; }

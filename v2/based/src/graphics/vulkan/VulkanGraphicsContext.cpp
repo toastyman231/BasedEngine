@@ -494,16 +494,13 @@ namespace based
     void VulkanGraphicsContext::StartRenderPass(const BeginRenderInfo& renderInfo)
     {
         GetActiveGraphicsCB().beginRendering(renderInfo.m_renderInfo);
-    }
-
-    void VulkanGraphicsContext::SuspendCurrentRenderPass()
-    {
-        GetActiveGraphicsCB().endRendering();
+        m_bInRenderPass = true;
     }
     
     void VulkanGraphicsContext::StopCurrentRenderPass()
     {
         GetActiveGraphicsCB().endRendering();
+        m_bInRenderPass = false;
     }
     
     void VulkanGraphicsContext::ResumeRenderPass(const BeginRenderInfo& renderInfo)
@@ -552,6 +549,7 @@ namespace based
         }
         
         GetActiveGraphicsCB().beginRendering(renderingInfo);
+        m_bInRenderPass = true;
     }
 
     VulkanGraphicsContext& GetVulkanContext(IGraphicsContext& gc)

@@ -17,6 +17,7 @@ namespace based
         friend class VulkanGraphicsContext;
     public:
 
+        const vk::Image*     GetImage() const { return m_pImage; }
         const vk::ImageView* GetView() const { return &m_View; }
         vk::PipelineStageFlags2 GetCurrentStage() const { return m_nCurrentStage; }
         vk::AccessFlags2 GetCurrentAccess() const { return m_nCurrentAccess; }
