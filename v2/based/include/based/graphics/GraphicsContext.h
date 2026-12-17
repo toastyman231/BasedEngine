@@ -49,6 +49,7 @@ namespace based
         virtual void SetDepthBias(const std::array<float, 3>& depthBias) = 0;
         virtual void SetFrontFace(eFrontFace nFrontFace) = 0;
         virtual void SetBlendMode(eBlendMode nBlendMode) = 0;
+        virtual void SetPolygonMode(ePolygonMode nPolygonMode) = 0;
 
         /**
          * @param pDest Buffer to copy to

@@ -477,6 +477,12 @@ namespace based
         // Blend mode is not dynamic state (yet) so we store it here for future draws to reference
     }
 
+    void VulkanGraphicsContext::SetPolygonMode(ePolygonMode nPolygonMode)
+    {
+        m_nCurrentPolygonMode = nPolygonMode;
+        // Polygon mode is not dynamic state (yet) so we store it here for future draws to reference
+    }
+
     vk::CommandBuffer& VulkanGraphicsContext::GetActiveComputeCB()
     {
         VulkanGraphicsEngine& GE = GetVulkanEngine(Engine::Instance().GetGraphicsEngine());

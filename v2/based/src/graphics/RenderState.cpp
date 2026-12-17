@@ -28,6 +28,7 @@ namespace based
         SetDepthBias({0.f, 0.f, 0.f});
         SetFrontFace(eFrontFace::kCounterClockwise);
         SetBlendMode(eBlendMode::kOpaque);
+        SetPolygonMode(ePolygonMode::kFill);
     }
 
     void RenderState::PushMarker()
@@ -58,6 +59,7 @@ namespace based
             markers[kDepthBiasIndex] = m_DepthBiasStack.size();
             markers[kFrontFaceIndex] = m_FrontFaceStack.size();
             markers[kBlendModeIndex] = m_BlendModeStack.size();
+            markers[kPolygonModeIndex] = m_PolygonModeStack.size();
         }
 
         m_ViewportStack.emplace();
@@ -74,6 +76,7 @@ namespace based
         m_DepthBiasStack.emplace();
         m_FrontFaceStack.emplace();
         m_BlendModeStack.emplace();
+        m_PolygonModeStack.emplace();
     }
     
     void RenderState::PopToMarker()
@@ -98,6 +101,7 @@ namespace based
             PopToMarkerHelper(m_DepthBiasStack, markers[kDepthBiasIndex]);
             PopToMarkerHelper(m_FrontFaceStack, markers[kFrontFaceIndex]);
             PopToMarkerHelper(m_BlendModeStack, markers[kBlendModeIndex]);
+            PopToMarkerHelper(m_PolygonModeStack, markers[kPolygonModeIndex]);
 
             SetViewport(*m_ViewportStack.top());
             SetScissor(*m_ScissorStack.top());
@@ -113,6 +117,7 @@ namespace based
             SetDepthBias(*m_DepthBiasStack.top());
             SetFrontFace(*m_FrontFaceStack.top());
             SetBlendMode(*m_BlendModeStack.top());
+            SetPolygonMode(*m_PolygonModeStack.top());
 
             m_MarkerStack.pop();
         } else
@@ -137,6 +142,8 @@ namespace based
         m_DepthBiasStack = {};
         m_FrontFaceStack = {};
         m_BlendModeStack = {};
+        m_PolygonModeStack = {};
+        
         m_MarkerStack = {};
     }
 
@@ -223,7 +230,13 @@ namespace based
         m_BlendModeStack.top().emplace(nBlendMode);
         Engine::Instance().GetRenderManager().GetGraphicsContext().SetBlendMode(nBlendMode);
     }
-    
+
+    void RenderState::SetPolygonMode(ePolygonMode nPolygonMode)
+    {
+        m_PolygonModeStack.top().emplace(nPolygonMode);
+        Engine::Instance().GetRenderManager().GetGraphicsContext().SetPolygonMode(nPolygonMode);
+    }
+
     Viewport RenderState::GetViewport() const
     {
         auto size = Engine::Instance().GetWindow()->GetSize();
@@ -301,5 +314,10 @@ namespace based
     eBlendMode RenderState::GetBlendMode() const
     {
         return GetEffectiveState(m_BlendModeStack, eBlendMode::kOpaque);
+    }
+
+    ePolygonMode RenderState::GetPolygonMode() const
+    {
+        return GetEffectiveState(m_PolygonModeStack, ePolygonMode::kFill);
     }
 }

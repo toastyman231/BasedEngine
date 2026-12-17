@@ -30,6 +30,7 @@ namespace based
         void SetDepthBias(const std::array<float, 3>& depthBias);
         void SetFrontFace(eFrontFace nFrontFace);
         void SetBlendMode(eBlendMode nBlendMode);
+        void SetPolygonMode(ePolygonMode nPolygonMode);
         
         Viewport GetViewport() const;
         Rect GetScissor() const;
@@ -45,6 +46,7 @@ namespace based
         std::array<float, 3> GetDepthBias() const;
         eFrontFace GetFrontFace() const;
         eBlendMode GetBlendMode() const;
+        ePolygonMode GetPolygonMode() const;
     
     private:
 
@@ -95,6 +97,7 @@ namespace based
         RenderStateStack<std::array<float, 3>> m_DepthBiasStack;
         RenderStateStack<eFrontFace> m_FrontFaceStack;
         RenderStateStack<eBlendMode> m_BlendModeStack;
+        RenderStateStack<ePolygonMode> m_PolygonModeStack;
 
         enum eIndices : uint8
         {
@@ -111,7 +114,8 @@ namespace based
             kEnableDepthBiasIndex,
             kDepthBiasIndex,
             kFrontFaceIndex,
-            kBlendModeIndex
+            kBlendModeIndex,
+            kPolygonModeIndex
         };
         
         static constexpr size_t kNumStates = enchantum::count<eIndices>;

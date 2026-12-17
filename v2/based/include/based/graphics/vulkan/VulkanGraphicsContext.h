@@ -56,6 +56,7 @@ namespace based
         void SetDepthBias(const std::array<float, 3>& depthBias) override;
         void SetFrontFace(eFrontFace nFrontFace) override;
         void SetBlendMode(eBlendMode nBlendMode) override;
+        void SetPolygonMode(ePolygonMode nPolygonMode) override;
 
         // Valid as long as you call it after BeginRender
         vk::CommandBuffer& GetActiveGraphicsCB() { return m_vGraphicsBuffers[m_nActiveGraphicsCBIndex]; }
@@ -82,6 +83,7 @@ namespace based
         size_t m_nActiveTransferCBIndex = 0;
 
         eBlendMode m_nCurrentBlendMode = eBlendMode::kOpaque;
+        ePolygonMode m_nCurrentPolygonMode = ePolygonMode::kFill;
         bool m_bRecordingTransfers = false;
         bool m_bRecordingCompute = false;
     };
