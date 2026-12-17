@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "../core/ResourceTable.h"
 #include "../core/ResourceTypes.h"
 #include "../BasedTypeTraits.h"
 
@@ -83,13 +84,40 @@ namespace based
         {
             return IsValid();
         }
+        
+        bool IsValid() const noexcept
+        {
+            bool bNotNull = *this != Null();
+            bool bValidIndex = m_nIndex != kInvalidIndex;
+            bool bOccupied = false;
+            bool bValidGeneration = false;
+            bool bValidPointer = false;
+            
+            if (bNotNull && bValidIndex)
+            {
+                ResourceSlot<ResourceType>& slot =
+                    ResourceTableStore::s_pInstance->GetResourceTableFor<ResourceType>().m_vResourceSlots[m_nIndex];
+                bOccupied = slot.m_bOccupied;
+                bValidGeneration = slot.m_nGeneration == m_nGeneration;
+                bValidPointer = slot.m_pResource;
+            }
+                
+            return bNotNull && bValidIndex && bOccupied && bValidGeneration && bValidPointer;
+        }
+        
+        ResourceType* Get()
+        {
+            if (!IsValid()) return nullptr;
+            return ResourceTableStore::s_pInstance->GetResourceTableFor<ResourceType>().m_vResourceSlots[m_nIndex].m_pResource;
+        }
+        
+        const ResourceType* Get() const
+        {
+            if (!IsValid()) return nullptr;
+            return ResourceTableStore::s_pInstance->GetResourceTableFor<ResourceType>().m_vResourceSlots[m_nIndex].m_pResource;
+        }
 
-        // These 3 are defined in ResourceManager.h since they depend on it's types
-        bool IsValid() const noexcept;
-        ResourceType* Get();
-        const ResourceType* Get() const;
-
-        static constexpr Handle Null() noexcept { return {}; }
+        static const Handle& Null() noexcept { static Handle null{}; return null; }
 
     private:
         static constexpr uint32 kInvalidIndex = std::numeric_limits<uint32>::max();
@@ -99,10 +127,18 @@ namespace based
         {
             AddRef();
         }
-
-        // Also defined in ResourceManager.h
-        void AddRef();
-        void UnRef();
+        
+        void AddRef()
+        {
+            if (m_nIndex == kInvalidIndex) return;
+            ++ResourceTableStore::s_pInstance->GetResourceTableFor<ResourceType>().m_vResourceSlots[m_nIndex].m_nReferences;
+        }
+        
+        void UnRef()
+        {
+            if (m_nIndex == kInvalidIndex) return;
+            --ResourceTableStore::s_pInstance->GetResourceTableFor<ResourceType>().m_vResourceSlots[m_nIndex].m_nReferences;
+        }
         
         uint32 m_nIndex = kInvalidIndex;
         uint32 m_nGeneration = 0;

@@ -68,14 +68,14 @@ namespace based
 
         pTex->m_pSystemTexture = SystemTexture::AllocateSystemTexture(builder);
 
-        return GetResourceTableFor<Texture>().InsertResource(pTex);
+        return m_ResourceTableStore.GetResourceTableFor<Texture>().InsertResource(pTex);
     }
 
     Handle<Texture> ResourceManager::FindTextureByUUID(UUID nUUID)
     {
-        std::scoped_lock lock(m_tablesMutex);
+        std::scoped_lock lock(m_ResourceTableStore.m_tablesMutex);
         
-        auto& slots = GetResourceTableFor<Texture>().m_vResourceSlots;
+        auto& slots = m_ResourceTableStore.GetResourceTableFor<Texture>().m_vResourceSlots;
         auto it = std::ranges::find_if(slots,
             [nUUID](const ResourceSlot<Texture>& slot)
             {
@@ -138,7 +138,7 @@ namespace based
         std::span<uint8> data(reinterpret_cast<uint8*>(file.m_Bytecode.data()), file.m_Bytecode.size());
         pShader->Initialize(data);
         
-        return GetResourceTableFor<Shader>().InsertResource(pShader);
+        return m_ResourceTableStore.GetResourceTableFor<Shader>().InsertResource(pShader);
     }
 
     ResourceManager* ResourceManager::Create()

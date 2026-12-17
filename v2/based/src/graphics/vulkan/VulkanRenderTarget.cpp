@@ -96,9 +96,10 @@ namespace based
 
             auto& renderingInfo = m_CachedBeginRenderInfo.m_renderInfo;
             renderingInfo
-                .setRenderArea(vk::Rect2D{.extent = minArea.x, .height = minArea.y})
+                .setRenderArea(vk::Rect2D(vk::Offset2D{},
+                    vk::Extent2D(static_cast<uint32>(minArea.x), static_cast<uint32>(minArea.y))))
                 .setLayerCount(nMinLayers)
-                .setColorAttachmentCount(m_stNumColorAttachments)
+                .setColorAttachmentCount(static_cast<uint32>(m_stNumColorAttachments))
                 .setPColorAttachments(m_vRenderInfo.data())
                 .setPDepthAttachment(m_hDepthStencilAttachment ? &m_vRenderInfo[m_stNumColorAttachments] : nullptr);
 

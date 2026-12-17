@@ -25,6 +25,7 @@
 #include <mutex>
 #include <shared_mutex>
 #include <iterator>
+#include <source_location>
 
 // GLM stuff
 #include <glm/fwd.hpp>

@@ -1,4 +1,5 @@
 ﻿#pragma once
+#include "ResourceTypes.h"
 #include "stdx.h"
 
 namespace based
@@ -26,6 +27,7 @@ namespace based
     {
         friend class ResourceManager;
         friend class Handle<T>;
+        friend class ResourceTableStore;
         
         ResourceTable()
             : m_vResourceSlots(ResourceTraits<T>::kInitialSlots)
@@ -97,5 +99,59 @@ namespace based
         std_p::vector<ResourceSlot<T>> m_vResourceSlots;
         size_t m_stFirstAvailableSlot = 0;
         mutable std::shared_mutex m_mutex;
+    };
+
+    class ResourceTableStore final : public NonCopyable
+    {
+    private:
+        template<Resource T> friend class Handle;
+        friend class ResourceManager;
+
+        ResourceTableStore() : NonCopyable()
+        {
+            BASED_ASSERT(!s_pInstance, "Do not create multiple ResourceTableStores!");
+            s_pInstance = this;
+        }
+        ~ResourceTableStore() { s_pInstance = nullptr; }
+
+        inline static ResourceTableStore* s_pInstance = nullptr;
+
+        std::shared_mutex m_tablesMutex;
+        std_p::vector<std::unique_ptr<IResourceTable>> m_vResourceTables;
+
+        static size_t GetNextTypeID()
+        {
+            static std::atomic<size_t> nCounter = 0;
+            return nCounter.fetch_add(1, std::memory_order_relaxed);
+        }
+
+        template <typename T> requires Resource<T>
+        ResourceTable<T>& GetResourceTableFor()
+        {
+            // ID is calculated once per type T, so we don't have to pay the cost of type erasure
+            static const size_t stTypeID = GetNextTypeID();
+            AllocatorScope ac(ePoolIdentifier::kPersistentPool); // Make sure the ResourceTable itself goes into the persistent pool
+
+            {
+                std::shared_lock readLock(m_tablesMutex);
+                if (stTypeID < m_vResourceTables.size() && m_vResourceTables[stTypeID])
+                {
+                    return static_cast<ResourceTable<T>&>(*m_vResourceTables[stTypeID]);
+                }
+            }
+
+            std::scoped_lock writeLock(m_tablesMutex);
+            if (stTypeID >= m_vResourceTables.size())
+            {
+                m_vResourceTables.resize(stTypeID + 1);
+            }
+            if (!m_vResourceTables[stTypeID])
+            {
+                // make_unique can't call ResourceTable's private constructor, but ResourceManager can
+                m_vResourceTables[stTypeID] = std::unique_ptr<IResourceTable>(new ResourceTable<T>());
+            }
+
+            return static_cast<ResourceTable<T>&>(*m_vResourceTables[stTypeID]);
+        }
     };
 }

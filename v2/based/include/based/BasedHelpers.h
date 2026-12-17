@@ -47,3 +47,24 @@ void HashCombine(std::size_t& seed, const T& val) noexcept
 {
     seed ^= std::hash<T>{}(val) + 0x9e3779b97f4a7c15ULL + (seed << 6) + (seed >> 2);
 }
+
+template <typename T>
+constexpr std::string_view type_name() {
+    constexpr std::string_view sig = std::source_location::current().function_name();
+    
+    // Parse based on compiler formatting
+#if defined(__clang__)
+    constexpr std::string_view prefix = "[T = ";
+    constexpr std::string_view suffix = "]";
+#elif defined(__GNUC__)
+    constexpr std::string_view prefix = "[with T = ";
+    constexpr std::string_view suffix = ";";
+#elif defined(_MSC_VER)
+    constexpr std::string_view prefix = "type_name<";
+    constexpr std::string_view suffix = ">(void)";
+#endif
+
+    constexpr auto start = sig.find(prefix) + prefix.size();
+    constexpr auto end = sig.rfind(suffix);
+    return sig.substr(start, end - start);
+}
