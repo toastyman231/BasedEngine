@@ -42,6 +42,21 @@ namespace based
             vk::ImageMemoryBarrier2& outBarrier, vk::CommandBuffer* pCB = nullptr);
         static bool DoesImageNeedTransition(const VulkanSystemTexture* pSysTex, vk::AccessFlags2 nNextAccess);
 
+        void SetViewport(const Viewport& viewport) override;
+        void SetScissor(const Rect& scissor) override;
+        void SetStencilReference(uint32 nRef) override;
+        void SetPrimitiveType(ePrimitiveType nPrimitiveType) override;
+        void SetEnableDepthTest(bool bEnable) override;
+        void SetCullMode(eCullMode nCullMode) override;
+        void SetEnableDepthWrites(bool bEnable) override;
+        void SetDepthCompareOp(eCompareOperation nCompareOp) override;
+        void SetEnableStencilTest(bool bEnable) override;
+        void SetStencilOp(const std::pair<std::array<eStencilOp, 3>, eCompareOperation>& stencilOp) override;
+        void SetEnableDepthBias(bool bEnable) override;
+        void SetDepthBias(const std::array<float, 3>& depthBias) override;
+        void SetFrontFace(eFrontFace nFrontFace) override;
+        void SetBlendMode(eBlendMode nBlendMode) override;
+
         // Valid as long as you call it after BeginRender
         vk::CommandBuffer& GetActiveGraphicsCB() { return m_vGraphicsBuffers[m_nActiveGraphicsCBIndex]; }
         vk::CommandBuffer& GetActiveComputeCB();
@@ -65,7 +80,8 @@ namespace based
         size_t m_nActiveGraphicsCBIndex = 0;
         size_t m_nActiveComputeCBIndex = 0;
         size_t m_nActiveTransferCBIndex = 0;
-        
+
+        eBlendMode m_nCurrentBlendMode = eBlendMode::kOpaque;
         bool m_bRecordingTransfers = false;
         bool m_bRecordingCompute = false;
     };

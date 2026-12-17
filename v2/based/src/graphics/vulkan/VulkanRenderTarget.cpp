@@ -108,11 +108,17 @@ namespace based
         }
 
         GC.BeginRenderPass(m_CachedBeginRenderInfo);
+
+        auto& renderState = GC.GetRenderState();
+        renderState.PushMarker();
+        renderState.SetViewport({0, 0, GetSize().x, GetSize().y});
+        renderState.SetScissor({0, 0, static_cast<uint32>(ceil(GetSize().x)), static_cast<uint32>(ceil(GetSize().y))});
     }
 
     void RenderTarget::EndRender()
     {
         auto& GC = GetVulkanContext(Engine::Instance().GetRenderManager().GetGraphicsContext());
+        GC.GetRenderState().PopToMarker();
         GC.EndRenderPass();
     }
 

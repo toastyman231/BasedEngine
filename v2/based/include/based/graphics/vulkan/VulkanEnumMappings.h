@@ -306,6 +306,28 @@ namespace based
         )
     }};
 
+    using StencilOpMap = EnumMap<eStencilOp, vk::StencilOp>;
+    constexpr StencilOpMap VulkanStencilOpMap = {
+        std::array{
+            StencilOpMap::Mapping{eStencilOp::kKeep, vk::StencilOp::eKeep},
+            StencilOpMap::Mapping{eStencilOp::kZero, vk::StencilOp::eZero},
+            StencilOpMap::Mapping{eStencilOp::kReplace, vk::StencilOp::eReplace},
+            StencilOpMap::Mapping{eStencilOp::kIncrementClamp, vk::StencilOp::eIncrementAndClamp},
+            StencilOpMap::Mapping{eStencilOp::kDecrementClamp, vk::StencilOp::eDecrementAndClamp},
+            StencilOpMap::Mapping{eStencilOp::kInvert, vk::StencilOp::eInvert},
+            StencilOpMap::Mapping{eStencilOp::kIncrementWrap, vk::StencilOp::eIncrementAndWrap},
+            StencilOpMap::Mapping{eStencilOp::kDecrementWrap, vk::StencilOp::eDecrementAndWrap},
+        }
+    };
+
+    using FrontFaceMap = EnumMap<eFrontFace, vk::FrontFace>;
+    constexpr FrontFaceMap VulkanFrontFaceMap = {
+        std::array{
+            FrontFaceMap::Mapping{eFrontFace::kClockwise, vk::FrontFace::eClockwise},
+            FrontFaceMap::Mapping{eFrontFace::kCounterClockwise, vk::FrontFace::eCounterClockwise}
+        }
+    };
+
     constexpr vk::PipelineColorBlendAttachmentState GetBlendAttachment(eBlendMode mode) noexcept
     {
         return kBlendAttachments[static_cast<size_t>(mode)];

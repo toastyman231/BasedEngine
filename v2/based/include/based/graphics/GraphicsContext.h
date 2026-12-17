@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#include "RenderState.h"
 #include "../core/stdx.h"
 
 namespace based
@@ -32,6 +33,23 @@ namespace based
         // Call to resume previously suspended render pass.
         void ResumeCurrentRenderPass();
 
+        RenderState& GetRenderState() { return m_RenderState; }
+        // Apply render state (either directly if dynamic or store somewhere the pipeline cache can access it)
+        virtual void SetViewport(const Viewport& viewport) = 0;
+        virtual void SetScissor(const Rect& scissor) = 0;
+        virtual void SetStencilReference(uint32 nRef) = 0;
+        virtual void SetPrimitiveType(ePrimitiveType nPrimitiveType) = 0;
+        virtual void SetEnableDepthTest(bool bEnable) = 0;
+        virtual void SetCullMode(eCullMode nCullMode) = 0;
+        virtual void SetEnableDepthWrites(bool bEnable) = 0;
+        virtual void SetDepthCompareOp(eCompareOperation nCompareOp) = 0;
+        virtual void SetEnableStencilTest(bool bEnable) = 0;
+        virtual void SetStencilOp(const std::pair<std::array<eStencilOp, 3>, eCompareOperation>& stencilOp) = 0;
+        virtual void SetEnableDepthBias(bool bEnable) = 0;
+        virtual void SetDepthBias(const std::array<float, 3>& depthBias) = 0;
+        virtual void SetFrontFace(eFrontFace nFrontFace) = 0;
+        virtual void SetBlendMode(eBlendMode nBlendMode) = 0;
+
         /**
          * @param pDest Buffer to copy to
          * @param pSource Buffer to copy from
@@ -53,6 +71,7 @@ namespace based
         virtual void ResumeRenderPass(const BeginRenderInfo& renderInfo) = 0;
 
     protected:
+        RenderState m_RenderState;
         std_p::vector<BeginRenderInfo> m_RenderPassStack;
         bool m_bInRender = false;
         bool m_bInitialized = false;

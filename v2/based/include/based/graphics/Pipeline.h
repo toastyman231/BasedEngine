@@ -236,6 +236,31 @@ namespace based
         kPoint
     };
 
+    enum class eFaceType : uint8
+    {
+        kFront,
+        kBack,
+        kFrontAndBack
+    };
+
+    enum class eStencilOp : uint8
+    {
+        kKeep,
+        kZero,
+        kReplace,
+        kIncrementClamp,
+        kDecrementClamp,
+        kInvert,
+        kIncrementWrap,
+        kDecrementWrap
+    };
+
+    enum class eFrontFace : uint8
+    {
+        kClockwise,
+        kCounterClockwise
+    };
+
     struct ShaderStageInfo final
     {
         std::string_view m_strName;

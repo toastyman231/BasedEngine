@@ -1215,14 +1215,10 @@ namespace based
         }
 
         vk::PipelineViewportStateCreateInfo viewportStateCI{};
-        viewportStateCI
-            .setViewportCount(1)
-            .setScissorCount(1);
-        // No need for multi-viewport for now
 
         // TODO: Remember to initialize sane values for these at the start of each render system
         constexpr std::array vDynamicStates{
-            vk::DynamicState::eViewport, vk::DynamicState::eScissor, vk::DynamicState::eStencilReference,
+            vk::DynamicState::eViewportWithCount, vk::DynamicState::eScissorWithCount, vk::DynamicState::eStencilReference,
             vk::DynamicState::ePrimitiveTopology, vk::DynamicState::eDepthTestEnable, vk::DynamicState::eCullMode,
             vk::DynamicState::eDepthWriteEnable, vk::DynamicState::eDepthCompareOp, vk::DynamicState::eStencilTestEnable,
             vk::DynamicState::eStencilOp, vk::DynamicState::eDepthBiasEnable, vk::DynamicState::eDepthBias,

@@ -69,5 +69,21 @@ namespace based
     using IVec4 = glm::vec<4, uint32, glm::defaultp>;
 
     using Entity = entt::entity;
-    
+
+    struct Viewport final
+    {
+        Viewport(float x, float y, float width, float height, float minDepth = 0.f, float maxDepth = 1.f)
+            : x(x), y(y), width(width), height(height), minDepth(minDepth), maxDepth(maxDepth) {}
+        
+        float x, y, width, height, minDepth, maxDepth;
+    };
+
+    struct Rect final
+    {
+        Rect(int32 x, int32 y, uint32 width, uint32 height)
+            : x(x), y(y), width(width), height(height) {}
+        
+        int32 x, y;
+        uint32 width, height;
+    };
 }

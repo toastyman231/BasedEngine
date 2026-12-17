@@ -4,6 +4,8 @@
 #include "../memory/MemoryPoolHeader.h"
 #include "../memory/PlatformMemUtils.h"
 
+#include <stack>
+
 // Standard Library extensions
 
 namespace based
@@ -58,6 +60,9 @@ namespace based
 
     template <typename T>
     using PersistentPoolAllocator = BasedPoolAllocator<T, ePoolIdentifier::kPersistentPool>;
+
+    template <typename T>
+    using ScratchPoolAllocator = BasedPoolAllocator<T, ePoolIdentifier::kScratchCPUPool>;
 }
 
 // Containers with an allocator set to use the persistent pool
@@ -71,4 +76,23 @@ namespace std_p
 
     template <typename K, typename V>
     using unordered_map = std::unordered_map<K, V, std::hash<K>, std::less<K>, based::PersistentPoolAllocator<std::pair<const K, V>>>;
+
+    template <typename T>
+    using stack = std::stack<T, std_p::vector<T>>;
+}
+
+// Containers with an allocator set to use the scratch pool
+namespace std_a
+{
+    template <typename T>
+    using vector = std::vector<T, based::ScratchPoolAllocator<T>>;
+
+    template <typename K, typename V>
+    using map = std::map<K, V, std::less<K>, based::ScratchPoolAllocator<std::pair<const K, V>>>;
+
+    template <typename K, typename V>
+    using unordered_map = std::unordered_map<K, V, std::hash<K>, std::less<K>, based::ScratchPoolAllocator<std::pair<const K, V>>>;
+
+    template <typename T>
+    using stack = std::stack<T, std_a::vector<T>>;
 }

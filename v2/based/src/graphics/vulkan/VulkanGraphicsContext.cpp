@@ -7,6 +7,7 @@
 #include "graphics/Helpers.h"
 #include "graphics/IGpuBuffer.h"
 #include "graphics/RenderManager.h"
+#include "graphics/vulkan/VulkanEnumMappings.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 #include "graphics/vulkan/VulkanPoolAllocator.h"
 #include "memory/MemoryPoolHeader.h"
@@ -93,10 +94,13 @@ namespace based
         // Compute and transfer only begin once we actually request one of those operations
 
         m_bInRender = true;
+
+        m_RenderState.PushInitialState();
     }
 
     void VulkanGraphicsContext::EndRender()
     {
+        m_RenderState.Clear();
         m_bInRender = false;
     }
 
@@ -393,6 +397,84 @@ namespace based
             vk::AccessFlagBits2::eMemoryWrite;
 
         return (pSysTex->m_nCurrentAccess & nWriteMask) || (nNextAccess & nWriteMask);
+    }
+
+    void VulkanGraphicsContext::SetViewport(const Viewport& viewport)
+    {
+        vk::Viewport vp = {viewport.x, viewport.y, viewport.width, viewport.height, viewport.minDepth, viewport.maxDepth};
+        GetActiveGraphicsCB().setViewportWithCount(1, &vp);
+    }
+    
+    void VulkanGraphicsContext::SetScissor(const Rect& scissor)
+    {
+        vk::Rect2D rect = {{scissor.x, scissor.y}, {scissor.width, scissor.height}};
+        GetActiveGraphicsCB().setScissorWithCount(1, &rect);
+    }
+    
+    void VulkanGraphicsContext::SetStencilReference(uint32 nRef)
+    {
+        GetActiveGraphicsCB().setStencilReference(vk::StencilFaceFlagBits::eFrontAndBack, nRef);
+    }
+    
+    void VulkanGraphicsContext::SetPrimitiveType(ePrimitiveType nPrimitiveType)
+    {
+        GetActiveGraphicsCB().setPrimitiveTopology(VulkanPrimitiveTypeMap.map(nPrimitiveType));
+    }
+    
+    void VulkanGraphicsContext::SetEnableDepthTest(bool bEnable)
+    {
+        GetActiveGraphicsCB().setDepthTestEnable(bEnable);
+    }
+    
+    void VulkanGraphicsContext::SetCullMode(eCullMode nCullMode)
+    {
+        GetActiveGraphicsCB().setCullMode(VulkanCullModeMap.map(nCullMode));
+    }
+    
+    void VulkanGraphicsContext::SetEnableDepthWrites(bool bEnable)
+    {
+        GetActiveGraphicsCB().setDepthWriteEnable(bEnable);
+    }
+    
+    void VulkanGraphicsContext::SetDepthCompareOp(eCompareOperation nCompareOp)
+    {
+        GetActiveGraphicsCB().setDepthCompareOp(VulkanCompareOpMap.map(nCompareOp));
+    }
+    
+    void VulkanGraphicsContext::SetEnableStencilTest(bool bEnable)
+    {
+        GetActiveGraphicsCB().setStencilTestEnable(bEnable);
+    }
+
+    void VulkanGraphicsContext::SetStencilOp(const std::pair<std::array<eStencilOp, 3>, eCompareOperation>& stencilOp)
+    {
+        GetActiveGraphicsCB().setStencilOp(
+            vk::StencilFaceFlagBits::eFrontAndBack,
+            VulkanStencilOpMap.map(stencilOp.first[0]),
+            VulkanStencilOpMap.map(stencilOp.first[1]),
+            VulkanStencilOpMap.map(stencilOp.first[2]),
+            VulkanCompareOpMap.map(stencilOp.second));
+    }
+
+    void VulkanGraphicsContext::SetEnableDepthBias(bool bEnable)
+    {
+        GetActiveGraphicsCB().setDepthBiasEnable(bEnable);
+    }
+    
+    void VulkanGraphicsContext::SetDepthBias(const std::array<float, 3>& depthBias)
+    {
+        GetActiveGraphicsCB().setDepthBias(depthBias[0], depthBias[1], depthBias[2]);
+    }
+    
+    void VulkanGraphicsContext::SetFrontFace(eFrontFace nFrontFace)
+    {
+        GetActiveGraphicsCB().setFrontFace(VulkanFrontFaceMap.map(nFrontFace));
+    }
+    
+    void VulkanGraphicsContext::SetBlendMode(eBlendMode nBlendMode)
+    {
+        m_nCurrentBlendMode = nBlendMode;
+        // Blend mode is not dynamic state (yet) so we store it here for future draws to reference
     }
 
     vk::CommandBuffer& VulkanGraphicsContext::GetActiveComputeCB()
