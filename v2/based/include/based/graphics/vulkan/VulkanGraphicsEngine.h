@@ -72,6 +72,8 @@ namespace based
         const vk::PipelineLayout& GetPipelineLayout(PipelineLayoutDescriptor& desc);
         const vk::Pipeline& GetPipeline(PipelineDescriptor& desc);
 
+        void SavePipelineCacheIfNeeded() const;
+
     private:
         std::unordered_map<PipelineLayoutDescriptor, vk::PipelineLayout> m_pipelineLayoutCache;
         std::unordered_map<PipelineDescriptor, vk::Pipeline> m_cachedPipelines;

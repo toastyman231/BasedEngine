@@ -1,6 +1,7 @@
 ﻿#include "pch.h"
 #include "graphics/vulkan/VulkanGraphicsEngine.h"
 
+#include "core/FileSystem.h"
 #include "graphics/Shader.h"
 #include "graphics/ShaderReflection.h"
 #include "graphics/vulkan/VulkanEnumMappings.h"
@@ -878,10 +879,25 @@ namespace based
             VulkanGraphicsEngine::GetAllocationCallbacks(), &m_ComputeTimelineSemaphore.m_Semaphore));
         check(GetDevice().createSemaphore(&timelineCI,
             VulkanGraphicsEngine::GetAllocationCallbacks(), &m_TransferTimelineSemaphore.m_Semaphore));
+        
+        vk::PipelineCacheCreateInfo pipelineCacheCI{};
+
+        if (vfspp::IFilePtr pipelineCache = FileSystem().OpenFile("Vulkan/vkpc.bin", vfspp::IFile::FileMode::Read))
+        {
+            size_t stSizeBytes = pipelineCache->Size();
+            pipelineCacheCI.setInitialDataSize(stSizeBytes);
+            std::vector<uint8> data(stSizeBytes);
+            pipelineCacheCI.setPInitialData(data.data());
+            pipelineCache->Close();
+        }
+        
+        check(m_Device.createPipelineCache(&pipelineCacheCI, GetAllocationCallbacks(), &m_PipelineCache));
     }
     
     void VulkanGraphicsEngine::Shutdown()
     {
+        SavePipelineCacheIfNeeded();
+        
 #ifdef BASED_CONFIG_DEBUG
         m_Instance.destroyDebugUtilsMessengerEXT(m_Messenger, GetAllocationCallbacks());
 #endif
@@ -1296,5 +1312,27 @@ namespace based
 
         BASED_ASSERT(false, "This should be impossible to reach.");
         return m_cachedPipelines[desc];
+    }
+
+    void VulkanGraphicsEngine::SavePipelineCacheIfNeeded() const
+    {
+        if (vfspp::IFilePtr pipelineCache = FileSystem().OpenFile("Vulkan/vkpc.bin", vfspp::IFile::FileMode::Read))
+        {
+            size_t stSizeBytes = pipelineCache->Size();
+            size_t stCurrentSize = 0;
+            check(m_Device.getPipelineCacheData(m_PipelineCache, &stCurrentSize, nullptr));
+
+            pipelineCache->Close();
+            pipelineCache = FileSystem().OpenFile("Vulkan/vkpc.bin",
+                vfspp::IFile::FileMode::Write | vfspp::IFile::FileMode::Truncate);
+            
+            if (stCurrentSize > stSizeBytes)
+            {
+                std::vector<uint8> data(stCurrentSize);
+                check(m_Device.getPipelineCacheData(m_PipelineCache, &stCurrentSize, data.data()));
+                pipelineCache->Write(data);
+                pipelineCache->Close();
+            }
+        }
     }
 }
