@@ -66,10 +66,12 @@ namespace based
 
     vk::Image* VulkanSystemTexture::FindOrCreateAllocation(const TextureBuilder& textureBuilder)
     {
-        if (s_imageAllocationMap.contains(textureBuilder.GetUUID()))
         {
             std::shared_lock lock(s_imageAllocationMutex);
-            return &s_imageAllocationMap[textureBuilder.GetUUID()];
+            if (s_imageAllocationMap.contains(textureBuilder.GetUUID()))
+            {
+                return &s_imageAllocationMap[textureBuilder.GetUUID()];
+            }
         }
         
         vk::SampleCountFlagBits nSampleCount;

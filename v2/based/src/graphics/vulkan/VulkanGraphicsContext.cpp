@@ -182,7 +182,7 @@ namespace based
 
         TransitionBuffer(cb, pSourceVkBuffer, eQueueType::kTransfer,
             vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferRead);
-        TransitionBuffer(cb, pSourceVkBuffer, eQueueType::kTransfer,
+        TransitionBuffer(cb, pDestVkBuffer, eQueueType::kTransfer,
             vk::PipelineStageFlagBits2::eTransfer, vk::AccessFlagBits2::eTransferWrite);
 
         vk::BufferCopy vkBufferCopy{};
@@ -572,7 +572,7 @@ namespace based
         }
         m_nActiveComputeCBIndex = 0;
 
-        if (m_vTransferBuffers.empty())
+        if (!m_vTransferBuffers.empty())
         {
             GE.GetDevice().resetCommandPool(m_TransferCommandPool);
         }

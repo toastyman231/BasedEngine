@@ -164,6 +164,9 @@ namespace based
         m_nCurrentQueueType = eQueueType::kNone;
         m_nCurrentStage = vk::PipelineStageFlagBits2::eNone;
         m_nCurrentAccess = vk::AccessFlagBits2::eNone;
+
+        m_bIsMapped = false;
+        m_eLastBufferAccess = eBufferAccess::kRead;
     }
 
     size_t VulkanGpuBuffer::GetAlignment(eBufferType nBufferType)

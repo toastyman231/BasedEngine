@@ -46,7 +46,7 @@ namespace based
             AltTextureTypeMap::Mapping{eTextureType::k3D, vk::ImageType::e3D},
             AltTextureTypeMap::Mapping{eTextureType::kCube, vk::ImageType::e2D},
             AltTextureTypeMap::Mapping{eTextureType::k1D, vk::ImageType::e1D},
-            AltTextureTypeMap::Mapping{eTextureType::k1DArray, vk::ImageType::e2D},
+            AltTextureTypeMap::Mapping{eTextureType::k1DArray, vk::ImageType::e1D},
             AltTextureTypeMap::Mapping{eTextureType::k2DArray, vk::ImageType::e2D},
             AltTextureTypeMap::Mapping{eTextureType::kCubeArray, vk::ImageType::e2D},
         }

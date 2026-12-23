@@ -1,5 +1,6 @@
 ﻿#pragma once
 
+#define VULKAN_HPP_NO_EXCEPTIONS
 #include <Volk/volk.h>
 #include <vulkan/vulkan.hpp>
 #include <vma/vk_mem_alloc.h>

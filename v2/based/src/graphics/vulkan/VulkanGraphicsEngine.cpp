@@ -725,19 +725,18 @@ namespace based
 
         m_nNumUniqueQueueFamilies = queueFamilyIndexToNumQueues.size();
 
-        std::vector<vk::DeviceQueueCreateInfo> vDeviceQueueCIs(m_nNumUniqueQueueFamilies);
-        
+        std::vector<vk::DeviceQueueCreateInfo> vDeviceQueueCIs;
+        vDeviceQueueCIs.reserve(queueFamilyIndexToNumQueues.size());
         std::array<float, 3> queuePriorities{1.0f, 1.0f, 1.0f};
 
         for (const auto& [nQueueFamilyIndex, infoPair] : queueFamilyIndexToNumQueues)
         {
             const auto& [nNumQueuesAvailable, nNumQueuesRequested] = infoPair;
-            
-            vk::DeviceQueueCreateInfo& queueCI = vDeviceQueueCIs[nQueueFamilyIndex];
-            queueCI
+
+            vDeviceQueueCIs.push_back(vk::DeviceQueueCreateInfo{}
                 .setQueueFamilyIndex(nQueueFamilyIndex)
                 .setQueueCount(std::min(nNumQueuesAvailable, nNumQueuesRequested))
-                .setPQueuePriorities(queuePriorities.data());
+                .setPQueuePriorities(queuePriorities.data()));
         }
 
         const std::vector<const char*> vDeviceExtensions{ vk::KHRSwapchainExtensionName, vk::EXTMemoryBudgetExtensionName };
@@ -762,7 +761,7 @@ namespace based
                 .setEnabledExtensionCount(static_cast<uint32>(vDeviceExtensions.size()))
                 .setPpEnabledExtensionNames(vDeviceExtensions.data())
                 .setPEnabledFeatures(&enabledVk10Features);
-        check(m_PhysicalDevice.createDevice(&deviceCI, nullptr, &m_Device));\
+        check(m_PhysicalDevice.createDevice(&deviceCI, GetAllocationCallbacks(), &m_Device));
         volkLoadDevice(m_Device);
         VULKAN_HPP_DEFAULT_DISPATCHER.init(m_Device);
 
@@ -778,6 +777,9 @@ namespace based
 
         if (m_nTransferQueueFamilyIndex == m_nComputeQueueFamilyIndex)
             nTransferIndex = nComputeIndex + 1;
+
+        nComputeIndex = std::min(nComputeIndex, vQueueFamProperties[m_nComputeQueueFamilyIndex].queueCount - 1);
+        nTransferIndex = std::min(nTransferIndex, vQueueFamProperties[m_nTransferQueueFamilyIndex].queueCount - 1);
 
         m_Device.getQueue(m_nGraphicsQueueFamilyIndex, nGraphicsIndex, &m_GraphicsQueue);
         m_Device.getQueue(m_nComputeQueueFamilyIndex, nComputeIndex, &m_ComputeQueue);
@@ -889,9 +891,9 @@ namespace based
             std::vector<uint8> data(stSizeBytes);
             pipelineCacheCI.setPInitialData(data.data());
             pipelineCache->Close();
+            
+            check(m_Device.createPipelineCache(&pipelineCacheCI, GetAllocationCallbacks(), &m_PipelineCache));
         }
-        
-        check(m_Device.createPipelineCache(&pipelineCacheCI, GetAllocationCallbacks(), &m_PipelineCache));
     }
     
     void VulkanGraphicsEngine::Shutdown()
@@ -933,8 +935,12 @@ namespace based
     uint64 VulkanGraphicsEngine::SubmitInternal(const vk::Queue& queue, TimelineSemaphore& semaphore,
                                                 const vk::SubmitInfo& submitInfo, const vk::Fence& fence)
     {
-        semaphore.m_nTimelineValue++;
-        queue.submit(submitInfo, fence);
+        auto result = queue.submit(submitInfo, fence);
+        check(result); // For the error
+        if (result >= vk::Result::eSuccess)
+        {
+            semaphore.m_nTimelineValue++;
+        }
 
         return semaphore.m_nTimelineValue;
     }
@@ -1215,8 +1221,7 @@ namespace based
         }
 
         vk::PipelineViewportStateCreateInfo viewportStateCI{};
-
-        // TODO: Remember to initialize sane values for these at the start of each render system
+        
         constexpr std::array vDynamicStates{
             vk::DynamicState::eViewportWithCount, vk::DynamicState::eScissorWithCount, vk::DynamicState::eStencilReference,
             vk::DynamicState::ePrimitiveTopology, vk::DynamicState::eDepthTestEnable, vk::DynamicState::eCullMode,

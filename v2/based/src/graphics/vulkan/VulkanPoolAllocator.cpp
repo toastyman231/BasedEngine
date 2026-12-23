@@ -32,7 +32,11 @@ namespace based
     std::optional<const VulkanPoolAllocator::Header*> VulkanPoolAllocator::FindHeader(void* ptr) const
     {
         auto it = m_AllocationMap.find(ptr);
-        if (it == m_AllocationMap.end()) BASED_ERROR("Could not find header for ptr {}!", ptr);
+        if (it == m_AllocationMap.end())
+        {
+            BASED_ERROR("Could not find header for ptr {}!", ptr);
+            return std::nullopt;
+        }
 
         return &it->second;
     }
